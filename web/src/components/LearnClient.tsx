@@ -559,14 +559,18 @@ export default function LearnClient() {
       {summary?.juz_progress && (
         <section style={{ marginTop: "1.5rem" }}>
           <h2 style={{ fontSize: "1rem", marginBottom: "0.65rem" }}>Progress Penguasaan Per Juz (1–30)</h2>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(145px, 1fr))", gap: "0.55rem" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(160px, 1fr))", gap: "0.55rem" }}>
             {summary.juz_progress.map((jp) => {
-              const pct = jp.unique_words > 0 ? Math.round((jp.mastered_words * 100) / jp.unique_words) : 0;
+              const lrn = jp.learning_words ?? 0;
+              const mastPct = jp.unique_words > 0 ? (jp.mastered_words * 100) / jp.unique_words : 0;
+              const lrnPct = jp.unique_words > 0 ? (lrn * 100) / jp.unique_words : 0;
+              const totalPct = mastPct + lrnPct;
               return (
                 <button
                   key={jp.juz_number}
                   type="button"
                   onClick={() => {
+                    setEngineTab("vocab");
                     setTrack("juz");
                     setJuz(jp.juz_number);
                   }}
@@ -581,13 +585,14 @@ export default function LearnClient() {
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", fontSize: "0.82rem", fontWeight: 700 }}>
                     <span>Juz {jp.juz_number}</span>
-                    <span style={{ color: "#15803d" }}>{pct}%</span>
+                    <span style={{ color: mastPct > 0 ? "#15803d" : "#b45309" }}>{totalPct.toFixed(1)}%</span>
                   </div>
-                  <div style={{ fontSize: "0.74rem", color: "#78716c", marginTop: "0.15rem" }}>
-                    {jp.mastered_words} / {jp.unique_words} kata
+                  <div style={{ fontSize: "0.73rem", color: "#78716c", marginTop: "0.15rem" }}>
+                    {jp.mastered_words} hafal · {lrn} belajar / {jp.unique_words}
                   </div>
-                  <div style={{ height: 4, background: "#f5f5f4", borderRadius: 999, marginTop: "0.35rem", overflow: "hidden" }}>
-                    <div style={{ width: `${pct}%`, height: "100%", background: "#16a34a" }} />
+                  <div style={{ display: "flex", height: 5, background: "#f5f5f4", borderRadius: 999, marginTop: "0.35rem", overflow: "hidden" }}>
+                    <div style={{ width: `${mastPct}%`, height: "100%", background: "#16a34a" }} />
+                    <div style={{ width: `${lrnPct}%`, height: "100%", background: "#f59e0b" }} />
                   </div>
                 </button>
               );

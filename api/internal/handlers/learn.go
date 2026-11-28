@@ -32,7 +32,8 @@ func (h *LearnHandler) GetSummary(c *fiber.Ctx) error {
 	rows, err := h.Pool.Query(c.Context(), `
 		SELECT a.juz_number,
 		       count(DISTINCT w.normalized_search_text) AS unique_words,
-		       count(DISTINCT CASE WHEN lp.mastery_level >= 2 THEN w.normalized_search_text END) AS mastered_words
+		       count(DISTINCT CASE WHEN lp.mastery_level >= 2 THEN w.normalized_search_text END) AS mastered_words,
+		       count(DISTINCT CASE WHEN lp.mastery_level = 1 THEN w.normalized_search_text END) AS learning_words
 		FROM quran_words w
 		JOIN ayahs a ON a.id = w.ayah_id
 		LEFT JOIN learning_word_progress lp
@@ -50,19 +51,20 @@ func (h *LearnHandler) GetSummary(c *fiber.Ctx) error {
 	juzMap := map[int16][2]int{}
 	for rows.Next() {
 		var juz int16
-		var uniq, mast int
-		if err := rows.Scan(&juz, &uniq, &mast); err != nil {
+		var uniq, mast, lrn int
+		if err := rows.Scan(&juz, &uniq, &mast, &lrn); err != nil {
 			return err
 		}
-		juzMap[juz] = [2]int{uniq, mast}
+		juzMap[juz] = [2]int{uniq, mast + lrn}
 		juzStats = append(juzStats, fiber.Map{
 			"juz_number":     juz,
 			"unique_words":   uniq,
 			"mastered_words": mast,
+			"learning_words": lrn,
 		})
 	}
 
-	learningPath := buildTadrijLearningPath(mastered, juzMap)
+	learningPath := buildTadrijLearningPath(mastered+learning, juzMap)
 
 	return c.JSON(fiber.Map{
 		"total_unique_words": totalUnique,
@@ -193,8 +195,8 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 			WHERE wt.translation <> ''
 			ORDER BY
 			  CASE WHEN lp.next_review_at IS NOT NULL AND lp.next_review_at <= now() THEN 0 ELSE 1 END ASC,
+			  CASE WHEN COALESCE(lp.mastery_level, 0) = 1 THEN 0 WHEN COALESCE(lp.mastery_level, 0) = 0 THEN 1 ELSE 2 END ASC,
 			  COALESCE(lp.wrong_count - lp.correct_count, 0) DESC,
-			  COALESCE(lp.mastery_level, 0) ASC,
 			  fw.freq DESC
 			LIMIT $2 OFFSET $3
 		`

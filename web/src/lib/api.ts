@@ -454,6 +454,7 @@ export interface LearnJuzProgress {
   juz_number: number;
   unique_words: number;
   mastered_words: number;
+  learning_words?: number;
 }
 
 export interface LearnPathStage {
