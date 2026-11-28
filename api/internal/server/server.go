@@ -31,10 +31,14 @@ func NewApp(pool *pgxpool.Pool, manifestPath string, corsOrigins string) *fiber.
 	app.Use(requestid.New())
 	app.Use(logger.New())
 	app.Use(cors.New(cors.Config{
-		AllowOrigins: strings.TrimSpace(corsOrigins),
-		AllowMethods: "GET,POST,PUT,PATCH,DELETE,OPTIONS",
-		AllowHeaders: "Origin, Content-Type, Accept, Authorization",
+		AllowOrigins:     strings.TrimSpace(corsOrigins),
+		AllowMethods:     "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+		AllowHeaders:     "Origin, Content-Type, Accept, Authorization, X-Device-Id",
+		AllowCredentials: true,
 	}))
+
+	ah := &handlers.AuthHandler{Pool: pool}
+	app.Use(ah.AuthMiddleware())
 
 	app.Get("/healthz", func(c *fiber.Ctx) error {
 		if err := pool.Ping(c.Context()); err != nil {
@@ -121,6 +125,13 @@ func NewApp(pool *pgxpool.Pool, manifestPath string, corsOrigins string) *fiber.
 	v1.Get("/knowledge/notes", kh.ListNotes)
 	v1.Post("/knowledge/notes", kh.CreateNote)
 	v1.Delete("/knowledge/notes/:id", kh.DeleteNote)
+
+	// Authentication & User Sessions
+	v1.Get("/auth/me", ah.GetMe)
+	v1.Post("/auth/anonymous", ah.CreateAnonymousSession)
+	v1.Post("/auth/logout", ah.Logout)
+	v1.Get("/auth/google/login", ah.GoogleLogin)
+	v1.Get("/auth/google/callback", ah.GoogleCallback)
 
 	return app
 }

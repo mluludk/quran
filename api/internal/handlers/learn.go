@@ -12,9 +12,10 @@ type LearnHandler struct {
 	Pool *pgxpool.Pool
 }
 
-const defaultLearnUserID = "00000000-0000-0000-0000-000000000001"
+const legacyDefaultUserID = DefaultUserID
 
 func (h *LearnHandler) GetSummary(c *fiber.Ctx) error {
+	uid := CurrentUserID(c)
 	var totalUnique, mastered, learning, dueReview, totalCorrect, totalWrong int
 	err := h.Pool.QueryRow(c.Context(), `
 		SELECT
@@ -24,7 +25,7 @@ func (h *LearnHandler) GetSummary(c *fiber.Ctx) error {
 		  (SELECT count(*) FROM learning_word_progress WHERE user_id = $1 AND next_review_at IS NOT NULL AND next_review_at <= now()),
 		  COALESCE((SELECT sum(correct_count) FROM learning_word_progress WHERE user_id = $1), 0),
 		  COALESCE((SELECT sum(wrong_count) FROM learning_word_progress WHERE user_id = $1), 0)
-	`, defaultLearnUserID).Scan(&totalUnique, &mastered, &learning, &dueReview, &totalCorrect, &totalWrong)
+	`, uid).Scan(&totalUnique, &mastered, &learning, &dueReview, &totalCorrect, &totalWrong)
 	if err != nil {
 		return err
 	}
@@ -41,7 +42,7 @@ func (h *LearnHandler) GetSummary(c *fiber.Ctx) error {
 		WHERE a.juz_number IS NOT NULL AND w.normalized_search_text <> ''
 		GROUP BY a.juz_number
 		ORDER BY a.juz_number
-	`, defaultLearnUserID)
+	`, uid)
 	if err != nil {
 		return err
 	}
@@ -146,7 +147,7 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 				LIMIT $3 OFFSET $4
 			`
 		}
-		args = []any{juz, defaultLearnUserID, limit, offset}
+		args = []any{juz, CurrentUserID(c), limit, offset}
 
 	case "due":
 		query = `
@@ -171,7 +172,7 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 			ORDER BY lp.next_review_at ASC, lp.wrong_count DESC
 			LIMIT $2 OFFSET $3
 		`
-		args = []any{defaultLearnUserID, limit, offset}
+		args = []any{CurrentUserID(c), limit, offset}
 
 	case "adaptive":
 		query = `
@@ -200,7 +201,7 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 			  fw.freq DESC
 			LIMIT $2 OFFSET $3
 		`
-		args = []any{defaultLearnUserID, limit, offset}
+		args = []any{CurrentUserID(c), limit, offset}
 
 	case "page":
 		query = `
@@ -228,7 +229,7 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 			ORDER BY sw.id ASC
 			LIMIT $3 OFFSET $4
 		`
-		args = []any{page, defaultLearnUserID, limit, offset}
+		args = []any{page, CurrentUserID(c), limit, offset}
 
 	default: // frequency (80/20)
 		query = `
@@ -253,7 +254,7 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 			ORDER BY COALESCE(lp.mastery_level, 0) ASC, fw.freq DESC
 			LIMIT $2 OFFSET $3
 		`
-		args = []any{defaultLearnUserID, limit, offset}
+		args = []any{CurrentUserID(c), limit, offset}
 	}
 
 	rows, err := h.Pool.Query(c.Context(), query, args...)
@@ -388,12 +389,12 @@ func (h *LearnHandler) SubmitAnswer(c *fiber.Ctx) error {
 		    last_practiced_at = now(),
 		    updated_at = now()
 		RETURNING mastery_level, correct_count, wrong_count, interval_days, ease_factor::float8
-	`, defaultLearnUserID, strings.TrimSpace(body.NormalizedWord), body.IsCorrect).Scan(&mastery, &correctCnt, &wrongCnt, &intervalDays, &easeFactor)
+	`, CurrentUserID(c), strings.TrimSpace(body.NormalizedWord), body.IsCorrect).Scan(&mastery, &correctCnt, &wrongCnt, &intervalDays, &easeFactor)
 	if err != nil {
 		return err
 	}
 
-	_ = h.recordDailyStudy(c.Context(), body.IsCorrect)
+	_ = h.recordDailyStudy(c.Context(), CurrentUserID(c), body.IsCorrect)
 
 	return c.JSON(fiber.Map{
 		"normalized_word": body.NormalizedWord,

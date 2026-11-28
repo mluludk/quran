@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/digital-mushaf/api/internal/db"
@@ -287,5 +288,22 @@ func TestCoreAndIrabEndpoints(t *testing.T) {
 	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/knowledge/notes", nil))
 	if rec.Code != 200 {
 		t.Fatalf("/knowledge/notes status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// 18. Auth & Sessions: /auth/me, /auth/anonymous, /auth/logout
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest("GET", "/api/v1/auth/me", nil))
+	if rec.Code != 200 {
+		t.Fatalf("/auth/me status = %d: %s", rec.Code, rec.Body.String())
+	}
+	reqAnon := httptest.NewRequest("POST", "/api/v1/auth/anonymous", strings.NewReader(`{"device_id":"test-device-1"}`))
+	reqAnon.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, reqAnon)
+	if rec.Code != 200 {
+		t.Fatalf("/auth/anonymous status = %d: %s", rec.Code, rec.Body.String())
+	}
+	if len(rec.Result().Cookies()) == 0 {
+		t.Fatalf("expected mushaf_sid cookie from /auth/anonymous")
 	}
 }

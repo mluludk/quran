@@ -123,11 +123,24 @@ export interface BookmarkItem {
   created_at: string;
 }
 
+function getOrCreateDeviceId(): string | null {
+  if (typeof window === "undefined") return null;
+  let id = window.localStorage.getItem("mushaf_device_id");
+  if (!id) {
+    id = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `dev-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    window.localStorage.setItem("mushaf_device_id", id);
+  }
+  return id;
+}
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const devId = getOrCreateDeviceId();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
+      ...(devId ? { "X-Device-Id": devId } : {}),
       ...(init?.headers ?? {}),
     },
   });
@@ -813,4 +826,34 @@ export async function createKnowledgeNote(body: {
 
 export async function deleteKnowledgeNote(id: number): Promise<void> {
   await apiFetch<void>(`/knowledge/notes/${id}`, { method: "DELETE" });
+}
+
+export interface AuthMeResponse {
+  user_id: string;
+  is_anonymous: boolean;
+  has_session: boolean;
+  email: string;
+  display_name: string;
+  avatar_url: string;
+  google_configured: boolean;
+}
+
+export async function fetchAuthMe(): Promise<AuthMeResponse> {
+  return apiFetch<AuthMeResponse>("/auth/me");
+}
+
+export async function createAnonymousSession(): Promise<AuthMeResponse> {
+  const devId = getOrCreateDeviceId();
+  return apiFetch<AuthMeResponse>("/auth/anonymous", {
+    method: "POST",
+    body: JSON.stringify({ device_id: devId }),
+  });
+}
+
+export async function logoutSession(): Promise<void> {
+  await apiFetch<{ ok: boolean }>("/auth/logout", { method: "POST" });
+}
+
+export function getGoogleLoginUrl(): string {
+  return `${API_BASE}/auth/google/login`;
 }

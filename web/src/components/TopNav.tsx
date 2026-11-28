@@ -1,7 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import {
+  createAnonymousSession,
+  fetchAuthMe,
+  getGoogleLoginUrl,
+  logoutSession,
+  type AuthMeResponse,
+} from "@/lib/api";
 
 const EXPLORE_ITEMS = [
   { href: "/frequency", label: "Frekuensi Kata", desc: "Statistik kata, akar & variasi bentuk" },
@@ -13,6 +20,18 @@ const EXPLORE_ITEMS = [
 export default function TopNav() {
   const pathname = usePathname();
   const [exploreOpen, setExploreOpen] = useState(false);
+  const [user, setUser] = useState<AuthMeResponse | null>(null);
+
+  useEffect(() => {
+    fetchAuthMe()
+      .then((me) => {
+        if (!me.has_session) {
+          return createAnonymousSession().then(setUser);
+        }
+        setUser(me);
+      })
+      .catch(() => {});
+  }, []);
 
   const isExploreActive = EXPLORE_ITEMS.some((it) => pathname?.startsWith(it.href));
 
@@ -151,6 +170,62 @@ export default function TopNav() {
               </div>
             )}
           </div>
+
+          {user && (
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "0.4rem", marginLeft: "0.35rem", paddingLeft: "0.5rem", borderLeft: "1px solid #e7e5e4" }}>
+              {user.is_anonymous ? (
+                <>
+                  <span style={{ fontSize: "0.75rem", color: "#78716c" }} title={`Device ID: ${user.user_id}`}>
+                    Tamu
+                  </span>
+                  {user.google_configured ? (
+                    <a
+                      href={getGoogleLoginUrl()}
+                      style={{
+                        padding: "0.3rem 0.65rem",
+                        borderRadius: 7,
+                        border: "1px solid #d6cfc2",
+                        background: "#fff",
+                        color: "#1c1917",
+                        textDecoration: "none",
+                        fontSize: "0.78rem",
+                        fontWeight: 600,
+                      }}
+                    >
+                      Masuk Google
+                    </a>
+                  ) : (
+                    <span
+                      title="Tambahkan GOOGLE_CLIENT_ID & GOOGLE_CLIENT_SECRET di .env backend untuk mengaktifkan Login Google"
+                      style={{ fontSize: "0.74rem", color: "#a8a29e", padding: "0.2rem 0.45rem", border: "1px dashed #d6cfc2", borderRadius: 6 }}
+                    >
+                      Google OAuth (Siap)
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <span style={{ fontSize: "0.78rem", fontWeight: 700, color: "#0f766e" }}>
+                    {user.display_name || user.email}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => logoutSession().then(() => createAnonymousSession().then(setUser))}
+                    style={{
+                      padding: "0.25rem 0.55rem",
+                      borderRadius: 6,
+                      border: "1px solid #d6cfc2",
+                      background: "#fff",
+                      fontSize: "0.75rem",
+                      cursor: "pointer",
+                    }}
+                  >
+                    Keluar
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </nav>

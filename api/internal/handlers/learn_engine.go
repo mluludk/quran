@@ -63,7 +63,7 @@ func buildTadrijLearningPath(totalMastered int, juzMap map[int16][2]int) []fiber
 	return out
 }
 
-func (h *LearnHandler) recordDailyStudy(ctx context.Context, isCorrect bool) error {
+func (h *LearnHandler) recordDailyStudy(ctx context.Context, userID string, isCorrect bool) error {
 	_, err := h.Pool.Exec(ctx, `
 		INSERT INTO learning_daily_logs (user_id, study_date, reviewed_count, correct_count)
 		VALUES ($1, CURRENT_DATE, 1, CASE WHEN $2 THEN 1 ELSE 0 END)
@@ -71,7 +71,7 @@ func (h *LearnHandler) recordDailyStudy(ctx context.Context, isCorrect bool) err
 		SET reviewed_count = learning_daily_logs.reviewed_count + 1,
 		    correct_count = learning_daily_logs.correct_count + CASE WHEN $2 THEN 1 ELSE 0 END,
 		    updated_at = now()
-	`, defaultLearnUserID, isCorrect)
+	`, userID, isCorrect)
 	if err != nil {
 		return err
 	}
@@ -95,11 +95,12 @@ func (h *LearnHandler) recordDailyStudy(ctx context.Context, isCorrect bool) err
 		    ),
 		    last_study_date = CURRENT_DATE,
 		    updated_at = now()
-	`, defaultLearnUserID)
+	`, userID)
 	return err
 }
 
 func (h *LearnHandler) GetGoals(c *fiber.Ctx) error {
+	uid := CurrentUserID(c)
 	var dailyTarget, currentStreak, longestStreak int
 	var todayReviewed, todayCorrect int
 	err := h.Pool.QueryRow(c.Context(), `
@@ -108,9 +109,9 @@ func (h *LearnHandler) GetGoals(c *fiber.Ctx) error {
 		FROM learning_user_goals g
 		LEFT JOIN learning_daily_logs l ON l.user_id = g.user_id AND l.study_date = CURRENT_DATE
 		WHERE g.user_id = $1
-	`, defaultLearnUserID).Scan(&dailyTarget, &currentStreak, &longestStreak, &todayReviewed, &todayCorrect)
+	`, uid).Scan(&dailyTarget, &currentStreak, &longestStreak, &todayReviewed, &todayCorrect)
 	if err != nil {
-		return err
+		dailyTarget = 15
 	}
 	return c.JSON(fiber.Map{
 		"daily_target":   dailyTarget,
@@ -133,7 +134,7 @@ func (h *LearnHandler) UpdateGoals(c *fiber.Ctx) error {
 		VALUES ($1, $2)
 		ON CONFLICT (user_id) DO UPDATE
 		SET daily_target = $2, updated_at = now()
-	`, defaultLearnUserID, body.DailyTarget)
+	`, CurrentUserID(c), body.DailyTarget)
 	if err != nil {
 		return err
 	}
@@ -267,7 +268,7 @@ func (h *LearnHandler) SubmitQuizLog(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid payload")
 	}
-	if err := h.recordDailyStudy(c.Context(), body.IsCorrect); err != nil {
+	if err := h.recordDailyStudy(c.Context(), CurrentUserID(c), body.IsCorrect); err != nil {
 		return err
 	}
 	return h.GetGoals(c)

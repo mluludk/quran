@@ -406,7 +406,7 @@ func (h *KnowledgeHandler) ListNotes(c *fiber.Ctx) error {
 		WHERE n.user_id = $1
 		ORDER BY n.created_at DESC
 		LIMIT 50
-	`, defaultKnowledgeUserID)
+	`, CurrentUserID(c))
 	if err != nil {
 		return err
 	}
@@ -469,7 +469,7 @@ func (h *KnowledgeHandler) CreateNote(c *fiber.Ctx) error {
 		INSERT INTO knowledge_notes (user_id, title, content, tags, ayah_id, concept_id)
 		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING id
-	`, defaultKnowledgeUserID, strings.TrimSpace(body.Title), strings.TrimSpace(body.Content), strings.TrimSpace(body.Tags), ayahID, conceptID).Scan(&newID)
+	`, CurrentUserID(c), strings.TrimSpace(body.Title), strings.TrimSpace(body.Content), strings.TrimSpace(body.Tags), ayahID, conceptID).Scan(&newID)
 	if err != nil {
 		return err
 	}
@@ -481,7 +481,7 @@ func (h *KnowledgeHandler) DeleteNote(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid id")
 	}
-	_, err = h.Pool.Exec(c.Context(), `DELETE FROM knowledge_notes WHERE id = $1 AND user_id = $2`, id, defaultKnowledgeUserID)
+	_, err = h.Pool.Exec(c.Context(), `DELETE FROM knowledge_notes WHERE id = $1 AND user_id = $2`, id, CurrentUserID(c))
 	if err != nil {
 		return err
 	}

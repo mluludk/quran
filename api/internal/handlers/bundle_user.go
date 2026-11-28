@@ -131,16 +131,17 @@ func (h *BundleUserHandler) PutReadingProgress(c *fiber.Ctx) error {
 	if err := c.BodyParser(&body); err != nil || body.PageNumber < 1 || body.PageNumber > 604 {
 		return fiber.NewError(fiber.StatusBadRequest, "page_number must be between 1 and 604")
 	}
+	uid := CurrentUserID(c)
 	_, err := h.Pool.Exec(c.Context(), `
 		INSERT INTO reading_progress (user_id, edition_id, page_number, ayah_id, updated_at)
-		VALUES ('00000000-0000-0000-0000-000000000001',
+		VALUES ($1,
 		        (SELECT id FROM mushaf_editions WHERE code = 'madinah-hafs-604' LIMIT 1),
-		        $1, $2, now())
+		        $2, $3, now())
 		ON CONFLICT (user_id, edition_id) DO UPDATE
 		  SET page_number = EXCLUDED.page_number,
 		      ayah_id = EXCLUDED.ayah_id,
 		      updated_at = now()
-	`, body.PageNumber, body.AyahID)
+	`, uid, body.PageNumber, body.AyahID)
 	if err != nil {
 		return err
 	}
