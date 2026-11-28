@@ -116,6 +116,10 @@ Build an offline-first digital Mushaf for Mushaf Madinah, riwayah Hafs, with a 6
 - **Tafsir Reference Layer & Cross-Reference Ayat:** Source-attributed tafsir summaries per ayah (`tafsir_sources`, `ayah_tafsirs`) and explicit ayah-to-ayah cross-references (`ayah_cross_references`).
 - **Personal Knowledge Library:** Tagged personal study notes linked to ayahs, concepts, or themes (`GET/POST/DELETE /api/v1/knowledge/notes`).
 
+### Authentication & User Sessions
+- **Anonymous Device & HttpOnly Session Cookie (`mushaf_sid`):** Instant frictionless usage without mandatory sign-in, backed by `users`, `user_identities`, and `user_sessions` (plus `X-Device-Id` for mobile clients).
+- **Google OAuth 2.0 Login & Progress Merge:** Optional sign-in via Google (`GET /api/v1/auth/google/login` & `/callback`) that upgrades the active anonymous profile or merges bookmarks, vocab, learning progress, and notes into the existing Google account.
+
 ## 8. Data and architecture principles
 
 - Preserve original source records and identifiers.

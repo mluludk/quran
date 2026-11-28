@@ -68,6 +68,11 @@ Base path: `/api/v1`. JSON. Authentication requirements for user-state endpoints
 | GET | `/knowledge/notes` | List personal knowledge library notes & tags |
 | POST | `/knowledge/notes` | Create tagged personal knowledge note |
 | DELETE | `/knowledge/notes/{id}` | Delete personal knowledge note |
+| GET | `/auth/me` | Current user & session status (anonymous or Google-linked) |
+| POST | `/auth/anonymous` | Provision anonymous device user & set HttpOnly `mushaf_sid` cookie |
+| GET | `/auth/google/login` | Redirect to Google OAuth 2.0 consent screen |
+| GET | `/auth/google/callback` | Verify Google identity, upgrade/merge anonymous data & set session cookie |
+| POST | `/auth/logout` | Revoke active session and clear `mushaf_sid` cookie |
 | GET | `/words/{id}/frequency` | Word frequency, variations, Makkiyah/Madaniyah & ayah context |
 | GET | `/words/{id}/context` | Co-occurring roots, contextual translation nuances & filtered ayahs |
 | GET | `/frequency/top` | Top most-frequent words and roots across the Quran |

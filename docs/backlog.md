@@ -148,6 +148,14 @@ Backlog ini diturunkan dari [PRD.md](../PRD.md) dan [development-roadmap.md](./d
     - Bangun visualisasi SVG Semantic Network, Concept Explorer, dan Thematic Quran Explorer di `/knowledge`.
 60. **[M3-Web] Tafsir Reference Layer, Cross-Ref Ayat & Personal Knowledge Library** (`area:web`, `P1`) — *Dep: #58, #59*
     - Bangun penjelajah rujukan tafsir, relasi ayat-ke-ayat, dan catatan pengetahuan bertag di `/knowledge`.
+61. **[M4] Schema & Migrasi Auth & Sessions (`010_auth_sessions.sql`)** (`area:data`, `P1`)
+    - Tambah tabel `users`, `user_identities` (`device` & `google`), dan `user_sessions` (hash token + expiry) untuk mendukung multi-user tanpa mengubah skema `user_id UUID` yang ada.
+62. **[M2] Auth Middleware, Anonymous Device & Session Cookie (`mushaf_sid`)** (`area:api`, `P1`) — *Dep: #61*
+    - Implementasi `AuthMiddleware` (`mushaf_sid` cookie, `Bearer` token, `X-Device-Id`), endpoint `/auth/me`, `/auth/anonymous`, `/auth/logout`, serta mengganti `defaultUserID` di seluruh handler user state.
+63. **[M2] Google OAuth 2.0 Login & Merge Progres Anonymous** (`area:api`, `P1`) — *Dep: #62*
+    - Implementasi `/auth/google/login` dan `/auth/google/callback` lengkap dengan logika upgrade akun anonymous maupun merge progres belajar (`learning_word_progress`, `bookmarks`, `vocab_*`, `knowledge_notes`).
+64. **[M3-Web] UI Status Login, Tombol Google Auth & Session Credentials** (`area:web`, `P1`) — *Dep: #62, #63*
+    - Aktifkan `credentials: "include"` pada `apiFetch` (beserta CORS `AllowCredentials: true`) dan tampilkan tombol Masuk Google / Profil & Keluar pada `TopNav.tsx`.
 
 ### M5: QA & Release
 20. **[M5] Visual QA, offline QA, dan verifikasi atribusi lisensi final** (`area:data`, `area:legal`, `P0`) — *Dep: #15, #18*
