@@ -89,24 +89,11 @@ export default function KnowledgeExplorerClient() {
 
   return (
     <main style={{ maxWidth: 1120, margin: "0 auto", padding: "1.25rem 1rem 3rem" }}>
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem", marginBottom: "1rem" }}>
-        <div>
-          <h1 style={{ margin: 0, fontSize: "1.55rem" }}>Quran Knowledge Engine</h1>
-          <p style={{ margin: "0.2rem 0 0", color: "#57534e", fontSize: "0.88rem" }}>
-            Menghubungkan kata, konsep semantik, tema Al-Qur&apos;an, rujukan tafsir, cross-reference ayat, &amp; catatan pribadi.
-          </p>
-        </div>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
-          <a href="/mushaf" style={{ padding: "0.45rem 0.85rem", borderRadius: 8, border: "1px solid #d6cfc2", background: "#fff", textDecoration: "none", color: "#1c1917", fontWeight: 600, fontSize: "0.85rem" }}>
-            Mushaf
-          </a>
-          <a href="/context" style={{ padding: "0.45rem 0.85rem", borderRadius: 8, border: "1px solid #d6cfc2", background: "#fff", textDecoration: "none", color: "#1c1917", fontWeight: 600, fontSize: "0.85rem" }}>
-            Konteks
-          </a>
-          <a href="/sarf" style={{ padding: "0.45rem 0.85rem", borderRadius: 8, border: "1px solid #d6cfc2", background: "#fff", textDecoration: "none", color: "#1c1917", fontWeight: 600, fontSize: "0.85rem" }}>
-            Sarf
-          </a>
-        </div>
+      <header style={{ marginBottom: "1rem" }}>
+        <h1 style={{ margin: 0, fontSize: "1.55rem" }}>Quran Knowledge Engine</h1>
+        <p style={{ margin: "0.2rem 0 0", color: "#57534e", fontSize: "0.88rem" }}>
+          Menghubungkan kata, konsep semantik, tema Al-Qur&apos;an, rujukan tafsir, cross-reference ayat, &amp; catatan pribadi.
+        </p>
       </header>
 
       {/* Tabs */}

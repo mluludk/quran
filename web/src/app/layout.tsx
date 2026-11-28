@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Scheherazade_New } from "next/font/google";
+import TopNav from "@/components/TopNav";
 import "./globals.css";
 
 const arabicUi = Scheherazade_New({
@@ -22,6 +23,7 @@ export default function RootLayout({
   return (
     <html lang="id" className={arabicUi.variable}>
       <body style={{ margin: 0, fontFamily: "system-ui, sans-serif", backgroundColor: "#faf8f5", color: "#1c1917" }}>
+        <TopNav />
         {children}
       </body>
     </html>

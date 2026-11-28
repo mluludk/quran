@@ -141,14 +141,7 @@ export default function LearnClient() {
             </p>
           )}
         </div>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
-          <a href="/mushaf" style={{ padding: "0.45rem 0.85rem", borderRadius: 8, border: "1px solid #d6cfc2", background: "#fff", color: "#292524", textDecoration: "none", fontWeight: 600, fontSize: "0.86rem" }}>
-            Mushaf
-          </a>
-          <a href="/tarjim" style={{ padding: "0.45rem 0.85rem", borderRadius: 8, border: "1px solid #d6cfc2", background: "#fff", color: "#292524", textDecoration: "none", fontWeight: 600, fontSize: "0.86rem" }}>
-            Tarjim
-          </a>
-        </div>
+        <div />
       </header>
 
       {/* Daily Learning Goal & Streak */}

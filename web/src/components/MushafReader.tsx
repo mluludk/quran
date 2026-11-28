@@ -315,90 +315,10 @@ export default function MushafReader({
           <button
             type="button"
             onClick={() => setVocabOpen(true)}
-            style={{ padding: "0.4rem 0.8rem", borderRadius: 8, border: "1px solid #9a7b4f", background: "#fffdf7", color: "#7c5c32", cursor: "pointer", fontWeight: 600 }}
+            style={{ padding: "0.4rem 0.8rem", borderRadius: 8, border: "1px solid #d6cfc2", background: "#fff", color: "#292524", cursor: "pointer", fontWeight: 600 }}
           >
             Notebook
           </button>
-
-          <a
-            href="/learn"
-            style={{
-              padding: "0.4rem 0.8rem",
-              borderRadius: 8,
-              border: "1px solid #166534",
-              background: "#f0fdf4",
-              color: "#166534",
-              textDecoration: "none",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-            }}
-          >
-            Belajar
-          </a>
-
-          <a
-            href="/frequency"
-            style={{
-              padding: "0.4rem 0.8rem",
-              borderRadius: 8,
-              border: "1px solid #d6cfc2",
-              background: "#fff",
-              color: "#292524",
-              textDecoration: "none",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-            }}
-          >
-            Frekuensi
-          </a>
-
-          <a
-            href="/context"
-            style={{
-              padding: "0.4rem 0.8rem",
-              borderRadius: 8,
-              border: "1px solid #d6cfc2",
-              background: "#fff",
-              color: "#292524",
-              textDecoration: "none",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-            }}
-          >
-            Konteks
-          </a>
-
-          <a
-            href="/sarf"
-            style={{
-              padding: "0.4rem 0.8rem",
-              borderRadius: 8,
-              border: "1px solid #d6cfc2",
-              background: "#fff",
-              color: "#292524",
-              textDecoration: "none",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-            }}
-          >
-            Sarf
-          </a>
-
-          <a
-            href="/knowledge"
-            style={{
-              padding: "0.4rem 0.8rem",
-              borderRadius: 8,
-              border: "1px solid #d6cfc2",
-              background: "#fff",
-              color: "#292524",
-              textDecoration: "none",
-              fontSize: "0.85rem",
-              fontWeight: 600,
-            }}
-          >
-            Knowledge
-          </a>
 
           <button
             type="button"
