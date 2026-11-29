@@ -151,11 +151,14 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     return undefined as T;
   }
   const raw = await res.text();
-  // Normalize legacy QPC open-tanwin codepoints (U+0656/U+0657/U+065E) for web Arabic fonts
+  // Normalize legacy QPC tanwin & adapt Uthmani diacritics to Indonesian Mushaf style
   const normalized = raw
     .replace(/\u065e|\\u065e/gi, "\u064c")
     .replace(/\u0657|\\u0657/gi, "\u064b")
-    .replace(/\u0656|\\u0656/gi, "\u064d");
+    .replace(/\u0656|\\u0656/gi, "\u064d")
+    .replace(/\u064e\u0670|\\u064e\\u0670/gi, "\u0670")
+    .replace(/\u06e1|\\u06e1/gi, "\u0652")
+    .replace(/\u0671|\\u0671/gi, "\u0627");
   return JSON.parse(normalized) as T;
 }
 
