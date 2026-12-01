@@ -263,49 +263,106 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 	}
 	defer rows.Close()
 
-	// Pool of distractor translations from DB
+	// Pool of distractor translations grouped by POS (V, N, P)
 	dRows, err := h.Pool.Query(c.Context(), `
-		SELECT DISTINCT translation
-		FROM word_translations
-		WHERE language_code = 'id' AND translation <> ''
-		LIMIT 250
+		WITH ranked AS (
+			SELECT DISTINCT ON (wm.pos, wt.translation)
+			       COALESCE(wm.pos, 'N') AS pos,
+			       wt.translation
+			FROM word_translations wt
+			JOIN word_morphology wm ON wm.word_id = wt.word_id
+			WHERE wt.language_code = 'id'
+			  AND wt.translation <> ''
+			  AND wm.pos IN ('V', 'N', 'P')
+			  AND (wm.root_id IS NOT NULL OR wm.pos = 'P')
+			ORDER BY wm.pos, wt.translation, wt.word_id
+		),
+		capped AS (
+			SELECT pos, translation, ROW_NUMBER() OVER (PARTITION BY pos ORDER BY random()) AS rn
+			FROM ranked
+		)
+		SELECT pos, translation FROM capped WHERE rn <= 150
 	`)
 	if err != nil {
 		return err
 	}
-	var poolTrans []string
+	poolByPOS := map[string][]string{}
+	var poolAll []string
 	for dRows.Next() {
-		var t string
-		if err := dRows.Scan(&t); err == nil {
-			poolTrans = append(poolTrans, t)
+		var p, t string
+		if err := dRows.Scan(&p, &t); err == nil {
+			poolByPOS[p] = append(poolByPOS[p], t)
+			poolAll = append(poolAll, t)
 		}
 	}
 	dRows.Close()
 
-	var cards []fiber.Map
+	type rawCard struct {
+		wid      int64
+		normWord string
+		ar       string
+		tr       string
+		rootTxt  string
+		surahID  int16
+		sName    string
+		ayahNum  int16
+		pageNum  *int16
+		freq     int
+		mastery  int16
+	}
+	var rawCards []rawCard
+	var wordIDs []int64
 	for rows.Next() {
-		var wid int64
-		var surahID, ayahNum, mastery int16
-		var pageNum *int16
-		var freq int
-		var normWord, ar, tr, rootTxt, sName string
-		if err := rows.Scan(&wid, &normWord, &ar, &tr, &rootTxt, &surahID, &sName, &ayahNum, &pageNum, &freq, &mastery); err != nil {
+		var rc rawCard
+		if err := rows.Scan(&rc.wid, &rc.normWord, &rc.ar, &rc.tr, &rc.rootTxt, &rc.surahID, &rc.sName, &rc.ayahNum, &rc.pageNum, &rc.freq, &rc.mastery); err != nil {
 			return err
 		}
+		rawCards = append(rawCards, rc)
+		wordIDs = append(wordIDs, rc.wid)
+	}
 
-		choices := buildChoices(tr, poolTrans)
+	// Lookup primary POS for each card word
+	posByWord := map[int64]string{}
+	if len(wordIDs) > 0 {
+		pRows, err := h.Pool.Query(c.Context(), `
+			SELECT DISTINCT ON (wm.word_id) wm.word_id, COALESCE(wm.pos, '')
+			FROM word_morphology wm
+			WHERE wm.word_id = ANY($1)
+			ORDER BY wm.word_id,
+			  (wm.root_id IS NOT NULL) DESC,
+			  (wm.pos NOT IN ('P','DET','CONJ','REM','INTG','NEG','EMPH')) DESC,
+			  wm.segment_number ASC
+		`, wordIDs)
+		if err == nil {
+			for pRows.Next() {
+				var wid int64
+				var p string
+				if err := pRows.Scan(&wid, &p); err == nil {
+					posByWord[wid] = p
+				}
+			}
+			pRows.Close()
+		}
+	}
+
+	var cards []fiber.Map
+	for _, rc := range rawCards {
+		pos := posByWord[rc.wid]
+		posPool := poolByPOS[pos]
+		choices := buildChoicesWithFallback(rc.tr, posPool, poolAll)
 		cards = append(cards, fiber.Map{
-			"word_id":         wid,
-			"normalized_word": normWord,
-			"arabic_text":     ar,
-			"translation_id":  tr,
-			"root":            rootTxt,
-			"surah_id":        surahID,
-			"surah_name":      sName,
-			"ayah_number":     ayahNum,
-			"page_number":     pageNum,
-			"frequency":       freq,
-			"mastery_level":   mastery,
+			"word_id":         rc.wid,
+			"normalized_word": rc.normWord,
+			"arabic_text":     rc.ar,
+			"translation_id":  rc.tr,
+			"root":            rc.rootTxt,
+			"pos":             pos,
+			"surah_id":        rc.surahID,
+			"surah_name":      rc.sName,
+			"ayah_number":     rc.ayahNum,
+			"page_number":     rc.pageNum,
+			"frequency":       rc.freq,
+			"mastery_level":   rc.mastery,
 			"choices":         choices,
 		})
 	}
@@ -316,11 +373,14 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 	})
 }
 
-func buildChoices(correct string, pool []string) []string {
+func buildChoicesWithFallback(correct string, primaryPool, fallbackPool []string) []string {
 	choices := []string{correct}
 	seen := map[string]bool{correct: true}
-	if len(pool) > 0 {
-		for tries := 0; tries < 40 && len(choices) < 4; tries++ {
+	pickFrom := func(pool []string) {
+		if len(pool) == 0 {
+			return
+		}
+		for tries := 0; tries < 60 && len(choices) < 4; tries++ {
 			cand := pool[rand.Intn(len(pool))]
 			if !seen[cand] {
 				seen[cand] = true
@@ -328,10 +388,18 @@ func buildChoices(correct string, pool []string) []string {
 			}
 		}
 	}
+	pickFrom(primaryPool)
+	if len(choices) < 4 {
+		pickFrom(fallbackPool)
+	}
 	rand.Shuffle(len(choices), func(i, j int) {
 		choices[i], choices[j] = choices[j], choices[i]
 	})
 	return choices
+}
+
+func buildChoices(correct string, pool []string) []string {
+	return buildChoicesWithFallback(correct, pool, nil)
 }
 
 func (h *LearnHandler) SubmitAnswer(c *fiber.Ctx) error {
