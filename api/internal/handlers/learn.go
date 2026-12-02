@@ -281,7 +281,7 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 			SELECT pos, translation, ROW_NUMBER() OVER (PARTITION BY pos ORDER BY random()) AS rn
 			FROM ranked
 		)
-		SELECT pos, translation FROM capped WHERE rn <= 150
+		SELECT pos, translation FROM capped WHERE rn <= 300
 	`)
 	if err != nil {
 		return err
@@ -345,19 +345,46 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 		}
 	}
 
-	// Lookup context-sibling translations (same ayah & same POS, different word) for near-meaning distractors
+	// Lookup same-POS sibling translations in the same surah (starting with same ayah) for near-meaning distractors
 	ctxPoolByWord := map[int64][]string{}
 	if len(wordIDs) > 0 {
 		cRows, err := h.Pool.Query(c.Context(), `
-			SELECT DISTINCT qw1.id, wt2.translation
-			FROM quran_words qw1
-			JOIN quran_words qw2 ON qw2.ayah_id = qw1.ayah_id AND qw2.id <> qw1.id
+			WITH target_words AS (
+				SELECT DISTINCT ON (wm.word_id)
+				       qw.id AS word_id,
+				       qw.ayah_id,
+				       a.surah_id,
+				       qw.normalized_search_text,
+				       COALESCE(wm.pos, '') AS pos
+				FROM quran_words qw
+				JOIN ayahs a ON a.id = qw.ayah_id
+				JOIN word_morphology wm ON wm.word_id = qw.id
+				WHERE qw.id = ANY($1)
+				ORDER BY wm.word_id,
+				  (wm.root_id IS NOT NULL) DESC,
+				  (wm.pos NOT IN ('P','DET','CONJ','REM','INTG','NEG','EMPH')) DESC,
+				  wm.segment_number ASC
+			)
+			SELECT DISTINCT ON (tw.word_id, wt2.translation)
+			       tw.word_id, wt2.translation
+			FROM target_words tw
+			JOIN ayahs a2 ON a2.surah_id = tw.surah_id
+			JOIN quran_words qw2 ON qw2.ayah_id = a2.id AND qw2.id <> tw.word_id
 			JOIN word_translations wt2 ON wt2.word_id = qw2.id AND wt2.language_code = 'id'
-			JOIN word_morphology wm2 ON wm2.word_id = qw2.id
-			WHERE qw1.id = ANY($1)
+			JOIN LATERAL (
+				SELECT wm2.pos
+				FROM word_morphology wm2
+				WHERE wm2.word_id = qw2.id
+				ORDER BY (wm2.root_id IS NOT NULL) DESC,
+				         (wm2.pos NOT IN ('P','DET','CONJ','REM','INTG','NEG','EMPH')) DESC,
+				         wm2.segment_number ASC
+				LIMIT 1
+			) p2 ON true
+			WHERE tw.pos <> ''
+			  AND p2.pos = tw.pos
 			  AND wt2.translation <> ''
-			  AND qw2.normalized_search_text <> qw1.normalized_search_text
-			  AND wm2.pos IN ('V', 'N', 'P')
+			  AND qw2.normalized_search_text <> tw.normalized_search_text
+			LIMIT 800
 		`, wordIDs)
 		if err == nil {
 			for cRows.Next() {
@@ -417,11 +444,11 @@ func scoreDistractor(correct, cand string, inContext bool) int {
 	}
 	score := rand.Intn(2) // slight variety across sessions
 	if inContext {
-		score += 4
+		score += 3
 	}
 	cp := indoPrefix(cLow)
 	if cp != "" && cp == indoPrefix(dLow) {
-		score += 2
+		score += 6
 	}
 	if len(strings.Fields(cLow)) == len(strings.Fields(dLow)) {
 		score += 2
@@ -430,7 +457,7 @@ func scoreDistractor(correct, cand string, inContext bool) int {
 	if diff < 0 {
 		diff = -diff
 	}
-	if diff <= 4 {
+	if diff <= 5 {
 		score += 1
 	}
 	return score
