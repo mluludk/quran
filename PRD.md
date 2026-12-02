@@ -107,6 +107,7 @@ Build an offline-first digital Mushaf for Mushaf Madinah, riwayah Hafs, with a 6
 
 ### Quran Learning Engine (`/learn`)
 - **Spaced Repetition & Adaptive Deck:** Tracks `interval_days`, `ease_factor`, and `next_review_at` (SM-2) per normalized word; prioritizes due reviews, high-error words, and high-frequency words (`mode=due|adaptive|frequency|juz|page`).
+- **Smart Near-Meaning & POS-Matched Distractors:** Selects multiple-choice distractors from the same POS (`V`/`N`/`P`), shared verse/thematic context, and matching Indonesian morphological prefixes/length.
 - **Learning Path & Daily Goals:** Structured Tadrij-aligned 6-stage learning path with mastery gates, configurable daily word targets, daily logs, and streak tracking (`GET/PUT /api/v1/learn/goals`).
 - **Nahwu & Sarf Quizzes:** Interactive grammar & morphology quizzes testing grammatical roles/amil (*Nahwu*) and roots/verb forms/POS (*Sarf*) via `GET /api/v1/learn/grammar-quiz`.
 

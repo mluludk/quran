@@ -345,11 +345,37 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 		}
 	}
 
+	// Lookup context-sibling translations (same ayah & same POS, different word) for near-meaning distractors
+	ctxPoolByWord := map[int64][]string{}
+	if len(wordIDs) > 0 {
+		cRows, err := h.Pool.Query(c.Context(), `
+			SELECT DISTINCT qw1.id, wt2.translation
+			FROM quran_words qw1
+			JOIN quran_words qw2 ON qw2.ayah_id = qw1.ayah_id AND qw2.id <> qw1.id
+			JOIN word_translations wt2 ON wt2.word_id = qw2.id AND wt2.language_code = 'id'
+			JOIN word_morphology wm2 ON wm2.word_id = qw2.id
+			WHERE qw1.id = ANY($1)
+			  AND wt2.translation <> ''
+			  AND qw2.normalized_search_text <> qw1.normalized_search_text
+			  AND wm2.pos IN ('V', 'N', 'P')
+		`, wordIDs)
+		if err == nil {
+			for cRows.Next() {
+				var wid int64
+				var tr string
+				if err := cRows.Scan(&wid, &tr); err == nil {
+					ctxPoolByWord[wid] = append(ctxPoolByWord[wid], tr)
+				}
+			}
+			cRows.Close()
+		}
+	}
+
 	var cards []fiber.Map
 	for _, rc := range rawCards {
 		pos := posByWord[rc.wid]
 		posPool := poolByPOS[pos]
-		choices := buildChoicesWithFallback(rc.tr, posPool, poolAll)
+		choices := pickNearMeaningChoices(rc.tr, ctxPoolByWord[rc.wid], posPool, poolAll)
 		cards = append(cards, fiber.Map{
 			"word_id":         rc.wid,
 			"normalized_word": rc.normWord,
@@ -371,6 +397,104 @@ func (h *LearnHandler) GetDeck(c *fiber.Ctx) error {
 		"mode":  mode,
 		"cards": cards,
 	})
+}
+
+func indoPrefix(s string) string {
+	low := strings.ToLower(strings.TrimSpace(s))
+	for _, p := range []string{"meng", "meny", "memb", "mend", "men", "mem", "me", "ber", "per", "ter", "di", "pe", "ke"} {
+		if strings.HasPrefix(low, p) && len(low) > len(p)+2 {
+			return p
+		}
+	}
+	return ""
+}
+
+func scoreDistractor(correct, cand string, inContext bool) int {
+	cLow := strings.ToLower(strings.TrimSpace(correct))
+	dLow := strings.ToLower(strings.TrimSpace(cand))
+	if cLow == dLow || dLow == "" {
+		return -100
+	}
+	score := rand.Intn(2) // slight variety across sessions
+	if inContext {
+		score += 4
+	}
+	cp := indoPrefix(cLow)
+	if cp != "" && cp == indoPrefix(dLow) {
+		score += 2
+	}
+	if len(strings.Fields(cLow)) == len(strings.Fields(dLow)) {
+		score += 2
+	}
+	diff := len(cLow) - len(dLow)
+	if diff < 0 {
+		diff = -diff
+	}
+	if diff <= 4 {
+		score += 1
+	}
+	return score
+}
+
+func pickNearMeaningChoices(correct string, contextPool, posPool, fallbackPool []string) []string {
+	type scored struct {
+		text  string
+		score int
+	}
+	seen := map[string]bool{strings.ToLower(strings.TrimSpace(correct)): true}
+	var candidates []scored
+
+	addPool := func(pool []string, inContext bool) {
+		for _, cand := range pool {
+			key := strings.ToLower(strings.TrimSpace(cand))
+			if seen[key] {
+				continue
+			}
+			seen[key] = true
+			candidates = append(candidates, scored{
+				text:  cand,
+				score: scoreDistractor(correct, cand, inContext),
+			})
+		}
+	}
+
+	addPool(contextPool, true)
+	// Sample up to 60 from posPool for speed + variety
+	if len(posPool) > 0 {
+		perm := rand.Perm(len(posPool))
+		limit := 60
+		if len(perm) < limit {
+			limit = len(perm)
+		}
+		sample := make([]string, 0, limit)
+		for i := 0; i < limit; i++ {
+			sample = append(sample, posPool[perm[i]])
+		}
+		addPool(sample, false)
+	}
+
+	// Sort descending by score (simple selection of top 3)
+	choices := []string{correct}
+	for k := 0; k < 3 && len(candidates) > 0; k++ {
+		bestIdx := 0
+		for i := 1; i < len(candidates); i++ {
+			if candidates[i].score > candidates[bestIdx].score {
+				bestIdx = i
+			}
+		}
+		choices = append(choices, candidates[bestIdx].text)
+		candidates[bestIdx] = candidates[len(candidates)-1]
+		candidates = candidates[:len(candidates)-1]
+	}
+
+	if len(choices) < 4 {
+		return buildChoicesWithFallback(correct, posPool, fallbackPool)
+	}
+
+	rand.Shuffle(len(choices), func(i, j int) {
+		choices[i], choices[j] = choices[j], choices[i]
+	})
+	return choices
 }
 
 func buildChoicesWithFallback(correct string, primaryPool, fallbackPool []string) []string {

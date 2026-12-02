@@ -56,7 +56,7 @@ Base path: `/api/v1`. JSON. Authentication requirements for user-state endpoints
 | DELETE | `/vocab/items/{id}` | Remove saved item |
 | GET | `/vocab/progress` | Vocabulary learning progress summary |
 | GET | `/learn/summary` | Global, per-Juz, due-review & Tadrij learning path summary |
-| GET | `/learn/deck` | Adaptive/SRS practice deck (`mode=due\|adaptive\|frequency\|juz\|page`) |
+| GET | `/learn/deck` | Adaptive/SRS practice deck (`mode=due\|adaptive\|frequency\|juz\|page`) with POS & near-meaning distractors |
 | POST | `/learn/answer` | Record quiz/flashcard answer, update SM-2 SRS & daily goal logs |
 | GET | `/learn/goals` | Daily learning target, today's progress & streak |
 | PUT | `/learn/goals` | Update daily learning target |

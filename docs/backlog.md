@@ -156,6 +156,8 @@ Backlog ini diturunkan dari [PRD.md](../PRD.md) dan [development-roadmap.md](./d
     - Implementasi `/auth/google/login` dan `/auth/google/callback` lengkap dengan logika upgrade akun anonymous maupun merge progres belajar (`learning_word_progress`, `bookmarks`, `vocab_*`, `knowledge_notes`).
 64. **[M3-Web] UI Status Login, Tombol Google Auth & Session Credentials** (`area:web`, `P1`) — *Dep: #62, #63*
     - Aktifkan `credentials: "include"` pada `apiFetch` (beserta CORS `AllowCredentials: true`) dan tampilkan tombol Masuk Google / Profil & Keluar pada `TopNav.tsx`.
+65. **[M2] Peningkatan Pengecoh Kuis Kosakata Bermakna Mendekati (`learn.go`)** (`area:api`, `P1`) — *Dep: #54*
+    - Tingkatkan pemilihan 3 pengecoh pada `GET /learn/deck` dengan skoring kedekatan konteks ayat, kesamaan kelas kata (POS), kesamaan prefiks imbuhan Indonesia (`me-`/`ber-`/`di-`/`pe-`), dan keseimbangan panjang frasa.
 
 ### M5: QA & Release
 20. **[M5] Visual QA, offline QA, dan verifikasi atribusi lisensi final** (`area:data`, `area:legal`, `P0`) — *Dep: #15, #18*
