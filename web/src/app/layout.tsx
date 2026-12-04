@@ -21,7 +21,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={arabicUi.variable}>
+    <html lang="id" className={arabicUi.variable} suppressHydrationWarning>
       <body style={{ margin: 0, fontFamily: "system-ui, sans-serif", backgroundColor: "#faf8f5", color: "#1c1917" }}>
         <TopNav />
         {children}
