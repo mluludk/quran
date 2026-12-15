@@ -73,6 +73,9 @@ Base path: `/api/v1`. JSON. Authentication requirements for user-state endpoints
 | GET | `/auth/google/login` | Redirect to Google OAuth 2.0 consent screen |
 | GET | `/auth/google/callback` | Verify Google identity, upgrade/merge anonymous data & set session cookie |
 | POST | `/auth/logout` | Revoke active session and clear `mushaf_sid` cookie |
+| GET | `/translations/sources` | List available word-by-word translation versions (`qurancom-v4-id`, `lpmq-kemenag-id`, `qul-tarteel-id`, `tadrij-editorial-id`) |
+| PUT | `/translations/active` | Set active translation version preference for current user |
+| PUT | `/words/{id}/translation` | Upsert curated Indonesian word translation (`tadrij-editorial-id`) |
 | GET | `/words/{id}/frequency` | Word frequency, variations, Makkiyah/Madaniyah & ayah context |
 | GET | `/words/{id}/context` | Co-occurring roots, contextual translation nuances & filtered ayahs |
 | GET | `/frequency/top` | Top most-frequent words and roots across the Quran |

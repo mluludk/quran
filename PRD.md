@@ -121,6 +121,10 @@ Build an offline-first digital Mushaf for Mushaf Madinah, riwayah Hafs, with a 6
 - **Anonymous Device & HttpOnly Session Cookie (`mushaf_sid`):** Instant frictionless usage without mandatory sign-in, backed by `users`, `user_identities`, and `user_sessions` (plus `X-Device-Id` for mobile clients).
 - **Google OAuth 2.0 Login & Progress Merge:** Optional sign-in via Google (`GET /api/v1/auth/google/login` & `/callback`) that upgrades the active anonymous profile or merges bookmarks, vocab, learning progress, and notes into the existing Google account.
 
+### Multi-Version Word Translations & Editorial Curation (`/editorial`)
+- **Multiple Translation Sources:** Supports switching active Indonesian word-by-word translation versions (`qurancom-v4-id`, `lpmq-kemenag-id`, `qul-tarteel-id`, and `tadrij-editorial-id`) with fallback to baseline records when a verse/word is not yet populated in the selected version.
+- **Editorial Editor:** Allows curating `tadrij-editorial-id` side-by-side against reference versions (`PUT /api/v1/words/{id}/translation`) directly from Word Explorer or `/editorial`.
+
 ## 8. Data and architecture principles
 
 - Preserve original source records and identifiers.

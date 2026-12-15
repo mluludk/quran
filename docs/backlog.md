@@ -158,6 +158,14 @@ Backlog ini diturunkan dari [PRD.md](../PRD.md) dan [development-roadmap.md](./d
     - Aktifkan `credentials: "include"` pada `apiFetch` (beserta CORS `AllowCredentials: true`) dan tampilkan tombol Masuk Google / Profil & Keluar pada `TopNav.tsx`.
 65. **[M2] Peningkatan Pengecoh Kuis Kosakata Bermakna Mendekati (`learn.go`)** (`area:api`, `P1`) — *Dep: #54*
     - Tingkatkan pemilihan 3 pengecoh pada `GET /learn/deck` dengan skoring kedekatan konteks ayat, kesamaan kelas kata (POS), kesamaan prefiks imbuhan Indonesia (`me-`/`ber-`/`di-`/`pe-`), dan keseimbangan panjang frasa.
+66. **[M4] Schema & Seed Multi-Versi Terjemah Kata (`011_translation_versions.sql`)** (`area:data`, `P1`) — *Dep: #61*
+    - Tambah kolom `slug`, `is_editable`, `priority` pada `annotation_sources` (seed 4 versi: `qurancom-v4-id`, `lpmq-kemenag-id`, `qul-tarteel-id`, `tadrij-editorial-id`) serta `active_translation_source` pada `users`.
+67. **[M2] API Pemilihan Versi Terjemah & Editor Kurasi (`/translations/*`, `PUT /words/{id}/translation`)** (`area:api`, `P1`) — *Dep: #66*
+    - Implementasi daftar versi terjemah, simpan preferensi versi aktif per user, endpoint edit `tadrij-editorial-id`, serta resolusi terjemah berbasis versi aktif + fallback di `/pages`, `/words`, `/learn`, dan ETL PDF Tadrij.
+68. **[M3-Web] Switcher Versi Terjemah & Editor Per Kata (`/editorial` & `WordExplorerPanel`)** (`area:web`, `P1`) — *Dep: #67*
+    - Tambah dropdown pemilih versi terjemah aktif di `TopNav` / toolbar `/mushaf` & `/tarjim`, serta UI editor side-by-side di `WordExplorerPanel` dan halaman `/editorial`.
+69. **[M4] Impor Dataset Terjemah LPMQ & QUL ke `word_translations`** (`area:etl`, `area:legal`, `P2`) — *Dep: #66*
+    - Siapkan pipeline ETL impor terjemah kata per kata versi LPMQ Kemenag dan QUL setelah verifikasi lisensi sumber.
 
 ### M5: QA & Release
 20. **[M5] Visual QA, offline QA, dan verifikasi atribusi lisensi final** (`area:data`, `area:legal`, `P0`) — *Dep: #15, #18*
