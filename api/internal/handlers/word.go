@@ -14,11 +14,12 @@ type WordHandler struct {
 }
 
 func (h *WordHandler) GetWord(c *fiber.Ctx) error {
-	setImmutableCache(c)
+	c.Set("Cache-Control", "no-store")
 	id, err := parsePositiveInt(c.Params("id"), "word id")
 	if err != nil {
 		return err
 	}
+	activeSource := ResolveActiveSourceCode(c, h.Pool)
 
 	var wid, aid int64
 	var wnum, surahID, ayahNum int16
@@ -45,8 +46,13 @@ func (h *WordHandler) GetWord(c *fiber.Ctx) error {
 
 	var transID string
 	_ = h.Pool.QueryRow(c.Context(), `
-		SELECT COALESCE(translation,'') FROM word_translations WHERE word_id = $1 AND language_code = 'id' LIMIT 1
-	`, id).Scan(&transID)
+		SELECT COALESCE(wt.translation,'')
+		FROM word_translations wt
+		JOIN annotation_sources s ON s.id = wt.source_id
+		WHERE wt.word_id = $1 AND wt.language_code = 'id'
+		ORDER BY CASE WHEN s.code = $2 THEN 0 WHEN s.is_default THEN 1 ELSE 2 END, wt.id ASC
+		LIMIT 1
+	`, id, activeSource).Scan(&transID)
 
 	morphSegs, err := h.fetchMorphology(c, id)
 	if err != nil {
@@ -69,16 +75,17 @@ func (h *WordHandler) GetWord(c *fiber.Ctx) error {
 		"surah_id":       surahID,
 		"surah_name":     surahName,
 		"ayah_number":    ayahNum,
-		"page_number":    pageNum,
-		"translation_id": transID,
-		"morphology":     morphSegs,
+		"page_number":        pageNum,
+		"translation_id":     transID,
+		"active_source_code": activeSource,
+		"morphology":         morphSegs,
 		"irab":           irabNodes,
 		"relations":      relations,
 	})
 }
 
 func (h *WordHandler) GetWordTranslation(c *fiber.Ctx) error {
-	setImmutableCache(c)
+	c.Set("Cache-Control", "no-store")
 	id, err := parsePositiveInt(c.Params("id"), "word id")
 	if err != nil {
 		return err
@@ -86,10 +93,12 @@ func (h *WordHandler) GetWordTranslation(c *fiber.Ctx) error {
 	lang := c.Query("lang", "id")
 
 	rows, err := h.Pool.Query(c.Context(), `
-		SELECT wt.language_code, wt.translation, s.name, s.version
+		SELECT wt.language_code, wt.translation, s.name, s.version,
+		       COALESCE(s.code, ''), CASE WHEN s.display_name <> '' THEN s.display_name ELSE s.name END, s.is_editable
 		FROM word_translations wt
 		JOIN annotation_sources s ON s.id = wt.source_id
 		WHERE wt.word_id = $1 AND wt.language_code = $2
+		ORDER BY s.sort_order ASC, wt.id ASC
 	`, id, lang)
 	if err != nil {
 		return err
@@ -98,14 +107,21 @@ func (h *WordHandler) GetWordTranslation(c *fiber.Ctx) error {
 
 	var out []fiber.Map
 	for rows.Next() {
-		var l, tr, sName, sVer string
-		if err := rows.Scan(&l, &tr, &sName, &sVer); err != nil {
+		var l, tr, sName, sVer, sCode, sDisplay string
+		var isEditable bool
+		if err := rows.Scan(&l, &tr, &sName, &sVer, &sCode, &sDisplay, &isEditable); err != nil {
 			return err
 		}
 		out = append(out, fiber.Map{
 			"language_code": l,
 			"translation":   tr,
-			"source":        fiber.Map{"name": sName, "version": sVer},
+			"source": fiber.Map{
+				"code":         sCode,
+				"display_name": sDisplay,
+				"name":         sName,
+				"version":      sVer,
+				"is_editable":  isEditable,
+			},
 		})
 	}
 	if len(out) == 0 {

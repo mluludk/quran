@@ -7,14 +7,17 @@ import {
   fetchJuzList,
   fetchPage,
   fetchSurahs,
+  fetchTranslationSources,
   fetchWordDetail,
   getReadingProgress,
   listBookmarks,
   putReadingProgress,
+  setActiveTranslationSource,
   type BookmarkItem,
   type JuzSummary,
   type MushafPageResponse,
   type SurahSummary,
+  type TranslationSource,
   type WordDetailResponse,
 } from "@/lib/api";
 import WordExplorerPanel from "./WordExplorerPanel";
@@ -68,6 +71,8 @@ export default function MushafReader({
     GRAMMAR_FILTERS.map((g) => g.key)
   );
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
+  const [translationSources, setTranslationSources] = useState<TranslationSource[]>([]);
+  const [activeTranslationSource, setActiveTranslationSourceState] = useState<string>("qurancom_v4_id");
 
   const refreshBookmarks = useCallback(() => {
     listBookmarks().then(setBookmarks).catch(() => {});
@@ -76,6 +81,14 @@ export default function MushafReader({
   useEffect(() => {
     fetchSurahs().then(setSurahs).catch(() => {});
     fetchJuzList().then(setJuzList).catch(() => {});
+    fetchTranslationSources()
+      .then((res) => {
+        setTranslationSources(res.sources ?? []);
+        if (res.active_source_code) {
+          setActiveTranslationSourceState(res.active_source_code);
+        }
+      })
+      .catch(() => {});
     refreshBookmarks();
   }, [refreshBookmarks]);
 
@@ -96,14 +109,14 @@ export default function MushafReader({
     setSelectedWordId(null);
     setWordDetail(null);
 
-    fetchPage(pageNumber)
+    fetchPage(pageNumber, activeTranslationSource)
       .then((data) => {
         setPageData(data);
         putReadingProgress(pageNumber).catch(() => {});
       })
       .catch((err) => setPageError(err instanceof Error ? err.message : "Gagal memuat halaman"))
       .finally(() => setPageLoading(false));
-  }, [pageNumber]);
+  }, [pageNumber, activeTranslationSource]);
 
   async function handleSelectWord(wordId: number) {
     setSelectedWordId(wordId);
@@ -274,6 +287,26 @@ export default function MushafReader({
               {juzList.map((j) => (
                 <option key={j.juz_number} value={j.juz_number}>
                   Juz {j.juz_number} (Hal. {j.first_page})
+                </option>
+              ))}
+            </select>
+          )}
+
+          {translationSources.length > 0 && (
+            <select
+              aria-label="Versi Terjemah"
+              title="Pilih Versi Terjemah Per Kata"
+              value={activeTranslationSource}
+              onChange={(e) => {
+                const code = e.target.value;
+                setActiveTranslationSourceState(code);
+                setActiveTranslationSource(code).catch(() => {});
+              }}
+              style={{ padding: "0.4rem 0.55rem", borderRadius: 8, border: "1px solid #0f766e", background: "#f0fdfa", color: "#0f766e", fontWeight: 600, fontSize: "0.82rem", maxWidth: 200 }}
+            >
+              {translationSources.map((src) => (
+                <option key={src.code} value={src.code}>
+                  Terjemah: {src.display_name}
                 </option>
               ))}
             </select>

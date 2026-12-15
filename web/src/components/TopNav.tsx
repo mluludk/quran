@@ -15,6 +15,7 @@ const EXPLORE_ITEMS = [
   { href: "/context", label: "Konteks & Semantik", desc: "Collocations & nuansa terjemahan" },
   { href: "/sarf", label: "Sarf Explorer", desc: "Wazan fi‘il (Form I–X) & tashrif" },
   { href: "/knowledge", label: "Knowledge Engine", desc: "Semantic network, tema, tafsir & catatan" },
+  { href: "/editorial", label: "Editor Terjemah", desc: "Bandingkan versi & kurasi terjemah per kata" },
 ];
 
 export default function TopNav() {

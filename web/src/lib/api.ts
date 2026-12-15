@@ -172,8 +172,9 @@ export async function fetchJuzList(): Promise<JuzSummary[]> {
   return res.data ?? [];
 }
 
-export async function fetchPage(page: number): Promise<MushafPageResponse> {
-  return apiFetch<MushafPageResponse>(`/pages/${page}?v=6`);
+export async function fetchPage(page: number, source?: string): Promise<MushafPageResponse> {
+  const qs = source ? `?source=${encodeURIComponent(source)}` : "";
+  return apiFetch<MushafPageResponse>(`/pages/${page}${qs}`);
 }
 
 export interface AyahIrabNode {
@@ -859,4 +860,97 @@ export async function logoutSession(): Promise<void> {
 
 export function getGoogleLoginUrl(): string {
   return `${API_BASE}/auth/google/login`;
+}
+
+export interface TranslationSource {
+  code: string;
+  display_name: string;
+  description: string;
+  version: string;
+  license_reference: string;
+  source_url: string;
+  is_editable: boolean;
+  is_default: boolean;
+  sort_order: number;
+  word_count: number;
+  is_active: boolean;
+}
+
+export interface TranslationSourcesResponse {
+  active_source_code: string;
+  sources: TranslationSource[];
+}
+
+export interface WordTranslationVersion {
+  language_code: string;
+  translation: string;
+  source: {
+    code: string;
+    display_name: string;
+    name: string;
+    version: string;
+    is_editable: boolean;
+  };
+}
+
+export interface AyahDetailResponse {
+  id: number;
+  surah_id: number;
+  ayah_number: number;
+  juz_number: number | null;
+  hizb_number: number | null;
+  words: {
+    word_id: number;
+    word_number: number;
+    arabic_text: string;
+    translation_id: string;
+  }[];
+}
+
+export async function fetchTranslationSources(): Promise<TranslationSourcesResponse> {
+  return apiFetch<TranslationSourcesResponse>("/translations/sources");
+}
+
+export async function setActiveTranslationSource(sourceCode: string): Promise<{
+  active_source_code: string;
+  display_name: string;
+  is_editable: boolean;
+}> {
+  return apiFetch("/translations/active", {
+    method: "PUT",
+    body: JSON.stringify({ source_code: sourceCode }),
+  });
+}
+
+export async function fetchWordTranslations(wordId: number): Promise<{
+  word_id: number;
+  translations: WordTranslationVersion[];
+}> {
+  return apiFetch(`/words/${wordId}/translation`);
+}
+
+export async function updateWordTranslation(
+  wordId: number,
+  translation: string,
+  sourceCode = "tadrij_editorial_id"
+): Promise<{
+  word_id: number;
+  language_code: string;
+  source_code: string;
+  display_name: string;
+  translation: string;
+}> {
+  return apiFetch(`/words/${wordId}/translation`, {
+    method: "PUT",
+    body: JSON.stringify({ translation, source_code: sourceCode }),
+  });
+}
+
+export async function fetchAyahDetail(
+  surah: number,
+  ayah: number,
+  source?: string
+): Promise<AyahDetailResponse> {
+  const qs = source ? `?source=${encodeURIComponent(source)}` : "";
+  return apiFetch<AyahDetailResponse>(`/ayahs/${surah}/${ayah}${qs}`);
 }

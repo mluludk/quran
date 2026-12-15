@@ -171,7 +171,8 @@ func (h *QuranHandler) ListSurahAyahs(c *fiber.Ctx) error {
 }
 
 func (h *QuranHandler) GetAyah(c *fiber.Ctx) error {
-	setImmutableCache(c)
+	c.Set("Cache-Control", "no-store")
+	activeSource := ResolveActiveSourceCode(c, h.Pool)
 	surahID, err := parsePositiveInt(c.Params("surah"), "surah")
 	if err != nil {
 		return err
@@ -198,10 +199,17 @@ func (h *QuranHandler) GetAyah(c *fiber.Ctx) error {
 		SELECT w.id, w.word_number, w.arabic_text,
 		       COALESCE(wt.translation, '')
 		FROM quran_words w
-		LEFT JOIN word_translations wt ON wt.word_id = w.id AND wt.language_code = 'id'
+		LEFT JOIN LATERAL (
+			SELECT wt2.translation
+			FROM word_translations wt2
+			JOIN annotation_sources s ON s.id = wt2.source_id
+			WHERE wt2.word_id = w.id AND wt2.language_code = 'id'
+			ORDER BY CASE WHEN s.code = $2 THEN 0 WHEN s.is_default THEN 1 ELSE 2 END, wt2.id ASC
+			LIMIT 1
+		) wt ON true
 		WHERE w.ayah_id = $1
 		ORDER BY w.word_number
-	`, ayahID)
+	`, ayahID, activeSource)
 	if err != nil {
 		return err
 	}
@@ -252,13 +260,21 @@ func (h *QuranHandler) GetAyahIrab(c *fiber.Ctx) error {
 		return err
 	}
 
+	activeSource := ResolveActiveSourceCode(c, h.Pool)
 	wRows, err := h.Pool.Query(c.Context(), `
 		SELECT w.id, w.word_number, w.arabic_text, COALESCE(wt.translation, '')
 		FROM quran_words w
-		LEFT JOIN word_translations wt ON wt.word_id = w.id AND wt.language_code = 'id'
+		LEFT JOIN LATERAL (
+			SELECT wt2.translation
+			FROM word_translations wt2
+			JOIN annotation_sources s ON s.id = wt2.source_id
+			WHERE wt2.word_id = w.id AND wt2.language_code = 'id'
+			ORDER BY CASE WHEN s.code = $2 THEN 0 WHEN s.is_default THEN 1 ELSE 2 END, wt2.id ASC
+			LIMIT 1
+		) wt ON true
 		WHERE w.ayah_id = $1
 		ORDER BY w.word_number
-	`, ayahID)
+	`, ayahID, activeSource)
 	if err != nil {
 		return err
 	}
@@ -480,7 +496,8 @@ func parseGlyphCodes(raw string) []int {
 }
 
 func (h *QuranHandler) GetPage(c *fiber.Ctx) error {
-	setImmutableCache(c)
+	c.Set("Cache-Control", "no-store")
+	activeSource := ResolveActiveSourceCode(c, h.Pool)
 	pageNum, err := parsePositiveInt(c.Params("page"), "page")
 	if err != nil || pageNum > 604 {
 		return fiber.NewError(fiber.StatusBadRequest, "page must be between 1 and 604")
@@ -578,10 +595,17 @@ func (h *QuranHandler) GetPage(c *fiber.Ctx) error {
 		JOIN mushaf_line_items li ON li.line_id = l.id
 		LEFT JOIN quran_words w ON w.id = li.word_id
 		LEFT JOIN ayahs a ON a.id = li.ayah_id
-		LEFT JOIN word_translations wt ON wt.word_id = li.word_id AND wt.language_code = 'id'
+		LEFT JOIN LATERAL (
+			SELECT wt2.translation
+			FROM word_translations wt2
+			JOIN annotation_sources s ON s.id = wt2.source_id
+			WHERE wt2.word_id = li.word_id AND wt2.language_code = 'id'
+			ORDER BY CASE WHEN s.code = $2 THEN 0 WHEN s.is_default THEN 1 ELSE 2 END, wt2.id ASC
+			LIMIT 1
+		) wt ON true
 		WHERE l.page_id = $1
 		ORDER BY l.line_number, li.position_in_line
-	`, pageID)
+	`, pageID, activeSource)
 	if err != nil {
 		return err
 	}
@@ -636,12 +660,13 @@ func (h *QuranHandler) GetPage(c *fiber.Ctx) error {
 	}
 
 	return c.JSON(fiber.Map{
-		"edition":        edition,
-		"page_number":    pageNum,
-		"juz_number":     juz,
-		"hizb_number":    hizb,
-		"font_asset_key": fontKey,
-		"surahs_on_page": surahsOnPage,
-		"lines":          lines,
+		"edition":            edition,
+		"page_number":        pageNum,
+		"juz_number":         juz,
+		"hizb_number":        hizb,
+		"font_asset_key":     fontKey,
+		"active_source_code": activeSource,
+		"surahs_on_page":     surahsOnPage,
+		"lines":              lines,
 	})
 }

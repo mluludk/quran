@@ -56,6 +56,7 @@ func NewApp(pool *pgxpool.Pool, manifestPath string, corsOrigins string) *fiber.
 	ch := &handlers.ContextHandler{Pool: pool}
 	ling := &handlers.LinguisticHandler{Pool: pool}
 	kh := &handlers.KnowledgeHandler{Pool: pool}
+	th := &handlers.TranslationHandler{Pool: pool}
 
 	v1 := app.Group("/api/v1")
 
@@ -72,6 +73,9 @@ func NewApp(pool *pgxpool.Pool, manifestPath string, corsOrigins string) *fiber.
 	// Word, Morphology, I'rab, Roots & Search
 	v1.Get("/words/:id", wh.GetWord)
 	v1.Get("/words/:id/translation", wh.GetWordTranslation)
+	v1.Put("/words/:id/translation", th.UpdateWordTranslation)
+	v1.Get("/translations/sources", th.ListSources)
+	v1.Put("/translations/active", th.SetActiveSource)
 	v1.Get("/words/:id/morphology", wh.GetWordMorphology)
 	v1.Get("/words/:id/irab", wh.GetWordIrab)
 	v1.Get("/roots/:id", wh.GetRoot)
