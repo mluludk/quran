@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   createBookmark,
   createVocabItem,
+  fetchAyahTranslationSources,
   fetchJuzList,
   fetchPage,
   fetchSurahs,
@@ -12,7 +13,9 @@ import {
   getReadingProgress,
   listBookmarks,
   putReadingProgress,
+  setActiveAyahTranslationSource,
   setActiveTranslationSource,
+  type AyahTranslationSource,
   type BookmarkItem,
   type JuzSummary,
   type MushafPageResponse,
@@ -73,6 +76,9 @@ export default function MushafReader({
   const [bookmarks, setBookmarks] = useState<BookmarkItem[]>([]);
   const [translationSources, setTranslationSources] = useState<TranslationSource[]>([]);
   const [activeTranslationSource, setActiveTranslationSourceState] = useState<string>("qurancom_v4_id");
+  const [ayahSources, setAyahSources] = useState<AyahTranslationSource[]>([]);
+  const [activeAyahSource, setActiveAyahSourceState] = useState<string>("ayah_kemenag_id");
+  const [showAyahTranslations, setShowAyahTranslations] = useState<boolean>(mode === "tarjim");
 
   const refreshBookmarks = useCallback(() => {
     listBookmarks().then(setBookmarks).catch(() => {});
@@ -86,6 +92,14 @@ export default function MushafReader({
         setTranslationSources(res.sources ?? []);
         if (res.active_source_code) {
           setActiveTranslationSourceState(res.active_source_code);
+        }
+      })
+      .catch(() => {});
+    fetchAyahTranslationSources()
+      .then((res) => {
+        setAyahSources(res.sources ?? []);
+        if (res.active_ayah_source_code) {
+          setActiveAyahSourceState(res.active_ayah_source_code);
         }
       })
       .catch(() => {});
@@ -109,14 +123,14 @@ export default function MushafReader({
     setSelectedWordId(null);
     setWordDetail(null);
 
-    fetchPage(pageNumber, activeTranslationSource)
+    fetchPage(pageNumber, activeTranslationSource, activeAyahSource)
       .then((data) => {
         setPageData(data);
         putReadingProgress(pageNumber).catch(() => {});
       })
       .catch((err) => setPageError(err instanceof Error ? err.message : "Gagal memuat halaman"))
       .finally(() => setPageLoading(false));
-  }, [pageNumber, activeTranslationSource]);
+  }, [pageNumber, activeTranslationSource, activeAyahSource]);
 
   async function handleSelectWord(wordId: number) {
     setSelectedWordId(wordId);
@@ -306,11 +320,53 @@ export default function MushafReader({
             >
               {translationSources.map((src) => (
                 <option key={src.code} value={src.code}>
-                  Terjemah: {src.display_name}
+                  Kata: {src.display_name}
                 </option>
               ))}
             </select>
           )}
+
+          {ayahSources.length > 0 && (
+            <select
+              aria-label="Versi Terjemah Ayat"
+              title="Pilih Versi Terjemah Per Ayat"
+              value={activeAyahSource}
+              onChange={(e) => {
+                const code = e.target.value;
+                setActiveAyahSourceState(code);
+                setActiveAyahTranslationSource(code).catch(() => {});
+              }}
+              style={{ padding: "0.4rem 0.55rem", borderRadius: 8, border: "1px solid #7c5c32", background: "#fffbeb", color: "#7c5c32", fontWeight: 600, fontSize: "0.82rem", maxWidth: 200 }}
+            >
+              {ayahSources.map((src) => (
+                <option key={src.code} value={src.code}>
+                  Ayat: {src.display_name}
+                </option>
+              ))}
+            </select>
+          )}
+
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "0.35rem",
+              fontSize: "0.82rem",
+              color: "#44403c",
+              cursor: "pointer",
+              padding: "0.35rem 0.6rem",
+              borderRadius: 8,
+              border: "1px solid #e7e5e4",
+              background: showAyahTranslations ? "#fffbeb" : "#fff",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={showAyahTranslations}
+              onChange={(e) => setShowAyahTranslations(e.target.checked)}
+            />
+            Terjemah Ayat
+          </label>
 
           <button
             type="button"
@@ -564,6 +620,61 @@ export default function MushafReader({
                   </p>
                 );
               })}
+            </div>
+          )}
+
+          {showAyahTranslations && pageData?.ayah_translations && pageData.ayah_translations.length > 0 && (
+            <div
+              style={{
+                marginTop: "1.25rem",
+                paddingTop: "1rem",
+                borderTop: "1px dashed #d6cfc2",
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.65rem",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <strong style={{ fontSize: "0.88rem", color: "#7c5c32" }}>
+                  Terjemah Ayat ({ayahSources.find((s) => s.code === activeAyahSource)?.display_name ?? activeAyahSource})
+                </strong>
+              </div>
+              {pageData.ayah_translations.map((at) => (
+                <div
+                  key={at.ayah_id}
+                  style={{
+                    padding: "0.65rem 0.85rem",
+                    borderRadius: 10,
+                    background: "#fafaf9",
+                    border: "1px solid #e7e5e4",
+                    fontSize: "0.88rem",
+                    lineHeight: 1.55,
+                    color: "#292524",
+                  }}
+                >
+                  <span
+                    style={{
+                      display: "inline-block",
+                      fontSize: "0.75rem",
+                      fontWeight: 700,
+                      color: "#7c5c32",
+                      background: "#fef3c7",
+                      padding: "0.1rem 0.45rem",
+                      borderRadius: 6,
+                      marginRight: "0.5rem",
+                    }}
+                  >
+                    {at.surah_id}:{at.ayah_number}
+                  </span>
+                  <span>{at.translation}</span>
+                  {at.footnotes && (
+                    <details style={{ marginTop: "0.35rem", fontSize: "0.78rem", color: "#57534e" }}>
+                      <summary style={{ cursor: "pointer", fontWeight: 600 }}>Catatan kaki</summary>
+                      <p style={{ margin: "0.3rem 0 0", whiteSpace: "pre-line" }}>{at.footnotes}</p>
+                    </details>
+                  )}
+                </div>
+              ))}
             </div>
           )}
         </section>

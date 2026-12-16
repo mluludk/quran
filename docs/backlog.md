@@ -166,6 +166,14 @@ Backlog ini diturunkan dari [PRD.md](../PRD.md) dan [development-roadmap.md](./d
     - Tambah dropdown pemilih versi terjemah aktif di `TopNav` / toolbar `/mushaf` & `/tarjim`, serta UI editor side-by-side di `WordExplorerPanel` dan halaman `/editorial`.
 69. **[M4] Impor Dataset Terjemah LPMQ & QUL ke `word_translations`** (`area:etl`, `area:legal`, `P2`) — *Dep: #66*
     - Siapkan pipeline ETL impor terjemah kata per kata versi LPMQ Kemenag dan QUL setelah verifikasi lisensi sumber.
+70. **[M4] Schema & Seed Multi-Versi Terjemah Per Ayat (`012_ayah_translations.sql`)** (`area:data`, `P1`) — *Dep: #66*
+    - Tambah kolom `scope` (`word` | `ayah`) pada `annotation_sources`, tabel `ayah_translations` (`ayah_id`, `language_code`, `source_id`, `translation`, `footnotes`), dan `active_ayah_source_code` pada `user_translation_preferences` (seed 4 versi: `ayah_kemenag_id`, `ayah_king_fahd_id`, `ayah_sabiq_id`, `ayah_tadrij_editorial_id`).
+71. **[M4] ETL Impor Terjemah Per Ayat dari QuranEnc API (`import_ayah_translations.py`)** (`area:etl`, `P1`) — *Dep: #70*
+    - Unduh 114 surah dari `https://quranenc.com/api/v1/translation/sura/{key}/{surah}` (`indonesian_kemenag`, `indonesian_complex`, `indonesian_sabiq`) dan impor ke `ayah_translations`.
+72. **[M2] API Multi-Versi Terjemah Per Ayat (`/ayah-translations/*`, `/ayahs/{surah}/{ayah}/translations`)** (`area:api`, `P1`) — *Dep: #70*
+    - Implementasi endpoint daftar sumber terjemah ayat, pemilihan versi aktif user, perbandingan & edit kurasi ayat, serta ekspos `ayah_translations` di `GET /pages/{page}` dan `GET /ayahs/{surah}/{ayah}`.
+73. **[M3-Web] Switcher & Tampilan Terjemah Per Ayat di Mushaf/Tarjim & `/editorial`** (`area:web`, `P1`) — *Dep: #72*
+    - Tambah dropdown pemilih versi terjemah ayat + toggle tampilkan terjemah ayat (beserta catatan kaki dan perbandingan versi) di `MushafReader.tsx` dan `EditorialClient.tsx`.
 
 ### M5: QA & Release
 20. **[M5] Visual QA, offline QA, dan verifikasi atribusi lisensi final** (`area:data`, `area:legal`, `P0`) — *Dep: #15, #18*

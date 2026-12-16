@@ -3,12 +3,18 @@
 import { useCallback, useEffect, useState } from "react";
 import {
   fetchAyahDetail,
+  fetchAyahTranslations,
+  fetchAyahTranslationSources,
   fetchSurahs,
   fetchTranslationSources,
   fetchWordTranslations,
+  setActiveAyahTranslationSource,
   setActiveTranslationSource,
+  updateAyahTranslation,
   updateWordTranslation,
   type AyahDetailResponse,
+  type AyahTranslationSource,
+  type AyahTranslationVersion,
   type SurahSummary,
   type TranslationSource,
   type WordTranslationVersion,
@@ -30,11 +36,24 @@ export default function EditorialClient() {
   const [saving, setSaving] = useState<boolean>(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
 
+  const [ayahSources, setAyahSources] = useState<AyahTranslationSource[]>([]);
+  const [activeAyahSource, setActiveAyahSource] = useState<string>("ayah_kemenag_id");
+  const [ayahVersions, setAyahVersions] = useState<AyahTranslationVersion[]>([]);
+  const [draftAyahTranslation, setDraftAyahTranslation] = useState<string>("");
+  const [savingAyah, setSavingAyah] = useState<boolean>(false);
+  const [saveAyahMsg, setSaveAyahMsg] = useState<string | null>(null);
+
   const loadSources = useCallback(() => {
     fetchTranslationSources()
       .then((res) => {
         setSources(res.sources ?? []);
         if (res.active_source_code) setActiveSource(res.active_source_code);
+      })
+      .catch(() => {});
+    fetchAyahTranslationSources()
+      .then((res) => {
+        setAyahSources(res.sources ?? []);
+        if (res.active_ayah_source_code) setActiveAyahSource(res.active_ayah_source_code);
       })
       .catch(() => {});
   }, []);
@@ -44,15 +63,23 @@ export default function EditorialClient() {
     loadSources();
   }, [loadSources]);
 
-  const loadAyah = useCallback(async (s: number, a: number, src: string) => {
+  const loadAyah = useCallback(async (s: number, a: number, src: string, ayahSrc: string) => {
     setLoading(true);
     setError(null);
     setSelectedWordId(null);
     setWordVersions([]);
     setSaveMessage(null);
+    setSaveAyahMsg(null);
     try {
-      const res = await fetchAyahDetail(s, a, src);
+      const [res, versionsRes] = await Promise.all([
+        fetchAyahDetail(s, a, src, ayahSrc),
+        fetchAyahTranslations(s, a),
+      ]);
       setAyahData(res);
+      const vList = versionsRes.translations ?? [];
+      setAyahVersions(vList);
+      const editorialAyah = vList.find((item) => item.source.code === "ayah_tadrij_editorial_id");
+      setDraftAyahTranslation(editorialAyah?.translation ?? res.ayah_translation ?? "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Gagal memuat ayat");
     } finally {
@@ -61,8 +88,8 @@ export default function EditorialClient() {
   }, []);
 
   useEffect(() => {
-    loadAyah(surahId, ayahNum, activeSource);
-  }, [surahId, ayahNum, activeSource, loadAyah]);
+    loadAyah(surahId, ayahNum, activeSource, activeAyahSource);
+  }, [surahId, ayahNum, activeSource, activeAyahSource, loadAyah]);
 
   async function handleSelectWord(wordId: number, fallbackTranslation: string) {
     setSelectedWordId(wordId);
@@ -89,7 +116,7 @@ export default function EditorialClient() {
       setSaveMessage("Tersimpan ke Tadrij Kurasi Editorial.");
       const [refreshedWord] = await Promise.all([
         fetchWordTranslations(selectedWordId),
-        loadAyah(surahId, ayahNum, activeSource),
+        loadAyah(surahId, ayahNum, activeSource, activeAyahSource),
       ]);
       setWordVersions(refreshedWord.translations ?? []);
       setSelectedWordId(selectedWordId);
@@ -98,6 +125,23 @@ export default function EditorialClient() {
       setSaveMessage(err instanceof Error ? err.message : "Gagal menyimpan terjemah");
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function handleSaveAyahEditorial(e: React.FormEvent) {
+    e.preventDefault();
+    if (!draftAyahTranslation.trim()) return;
+    setSavingAyah(true);
+    setSaveAyahMsg(null);
+    try {
+      await updateAyahTranslation(surahId, ayahNum, draftAyahTranslation.trim(), "", "ayah_tadrij_editorial_id");
+      setSaveAyahMsg("Terjemah ayat tersimpan ke Tadrij Kurasi Ayat.");
+      await loadAyah(surahId, ayahNum, activeSource, activeAyahSource);
+      loadSources();
+    } catch (err) {
+      setSaveAyahMsg(err instanceof Error ? err.message : "Gagal menyimpan terjemah ayat");
+    } finally {
+      setSavingAyah(false);
     }
   }
 
@@ -257,6 +301,100 @@ export default function EditorialClient() {
       {loading ? (
         <p style={{ color: "#78716c" }}>Memuat kata-kata ayat...</p>
       ) : (
+        <>
+          {/* Ayah-level Translation Comparison & Editor */}
+          <section
+            style={{
+              background: "#fff",
+              border: "1px solid #e7e5e4",
+              borderRadius: 14,
+              padding: "1rem 1.15rem",
+              marginBottom: "1.25rem",
+            }}
+          >
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem" }}>
+              <strong style={{ fontSize: "0.95rem", color: "#7c5c32" }}>
+                Terjemah Per Ayat — QS. {surahId}:{ayahNum}
+              </strong>
+              {ayahSources.length > 0 && (
+                <label style={{ fontSize: "0.8rem", color: "#57534e", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
+                  Versi aktif:
+                  <select
+                    value={activeAyahSource}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      setActiveAyahSource(code);
+                      setActiveAyahTranslationSource(code).then(loadSources).catch(() => {});
+                    }}
+                    style={{ padding: "0.3rem 0.5rem", borderRadius: 8, border: "1px solid #7c5c32", background: "#fffbeb", color: "#7c5c32", fontWeight: 600 }}
+                  >
+                    {ayahSources.map((src) => (
+                      <option key={src.code} value={src.code}>
+                        {src.display_name} ({src.ayah_count.toLocaleString("id-ID")} ayat)
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: "0.65rem", marginBottom: "0.85rem" }}>
+              {ayahVersions.map((av) => (
+                <div
+                  key={av.source.code}
+                  style={{
+                    padding: "0.65rem 0.8rem",
+                    borderRadius: 10,
+                    background: av.source.code === "ayah_tadrij_editorial_id" ? "#fffbeb" : "#fafaf9",
+                    border: av.source.code === activeAyahSource ? "1.5px solid #7c5c32" : "1px solid #e7e5e4",
+                  }}
+                >
+                  <div style={{ fontSize: "0.73rem", fontWeight: 700, color: "#7c5c32", marginBottom: "0.25rem" }}>
+                    {av.source.display_name}
+                  </div>
+                  <div style={{ fontSize: "0.85rem", color: "#1c1917", lineHeight: 1.5 }}>
+                    {av.translation}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <form onSubmit={handleSaveAyahEditorial} style={{ display: "flex", flexWrap: "wrap", gap: "0.6rem", alignItems: "center" }}>
+              <input
+                type="text"
+                value={draftAyahTranslation}
+                onChange={(e) => setDraftAyahTranslation(e.target.value)}
+                placeholder="Sunting terjemah ayat versi Tadrij Kurasi Ayat..."
+                style={{
+                  flex: "1 1 320px",
+                  padding: "0.5rem 0.7rem",
+                  borderRadius: 8,
+                  border: "1px solid #d6cfc2",
+                  fontSize: "0.88rem",
+                }}
+              />
+              <button
+                type="submit"
+                disabled={savingAyah || !draftAyahTranslation.trim()}
+                style={{
+                  padding: "0.5rem 0.9rem",
+                  borderRadius: 8,
+                  border: "none",
+                  background: "#7c5c32",
+                  color: "#fff",
+                  fontWeight: 700,
+                  fontSize: "0.84rem",
+                  cursor: savingAyah ? "wait" : "pointer",
+                }}
+              >
+                {savingAyah ? "Menyimpan..." : "Simpan Kurasi Ayat"}
+              </button>
+              {saveAyahMsg && (
+                <span style={{ fontSize: "0.8rem", color: "#0f766e", fontWeight: 600 }}>{saveAyahMsg}</span>
+              )}
+            </form>
+          </section>
+
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.5fr) minmax(280px, 1fr)", gap: "1.25rem", alignItems: "start" }}>
           {/* Word cards (RTL) */}
           <div
@@ -400,6 +538,7 @@ export default function EditorialClient() {
             )}
           </aside>
         </div>
+        </>
       )}
     </main>
   );

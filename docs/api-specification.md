@@ -73,9 +73,13 @@ Base path: `/api/v1`. JSON. Authentication requirements for user-state endpoints
 | GET | `/auth/google/login` | Redirect to Google OAuth 2.0 consent screen |
 | GET | `/auth/google/callback` | Verify Google identity, upgrade/merge anonymous data & set session cookie |
 | POST | `/auth/logout` | Revoke active session and clear `mushaf_sid` cookie |
-| GET | `/translations/sources` | List available word-by-word translation versions (`qurancom-v4-id`, `lpmq-kemenag-id`, `qul-tarteel-id`, `tadrij-editorial-id`) |
-| PUT | `/translations/active` | Set active translation version preference for current user |
-| PUT | `/words/{id}/translation` | Upsert curated Indonesian word translation (`tadrij-editorial-id`) |
+| GET | `/translations/sources` | List available word-by-word translation versions (`qurancom_v4_id`, `lpmq_id`, `qul_id`, `tadrij_editorial_id`) |
+| PUT | `/translations/active` | Set active word translation version preference for current user |
+| PUT | `/words/{id}/translation` | Upsert curated Indonesian word translation (`tadrij_editorial_id`) |
+| GET | `/ayah-translations/sources` | List available ayah-level translation versions (`ayah_kemenag_id`, `ayah_king_fahd_id`, `ayah_sabiq_id`, `ayah_tadrij_editorial_id`) |
+| PUT | `/ayah-translations/active` | Set active ayah translation version preference for current user |
+| GET | `/ayahs/{surah}/{ayah}/translations` | Compare all available translations & footnotes for an ayah |
+| PUT | `/ayahs/{surah}/{ayah}/translation` | Upsert curated Indonesian ayah translation (`ayah_tadrij_editorial_id`) |
 | GET | `/words/{id}/frequency` | Word frequency, variations, Makkiyah/Madaniyah & ayah context |
 | GET | `/words/{id}/context` | Co-occurring roots, contextual translation nuances & filtered ayahs |
 | GET | `/frequency/top` | Top most-frequent words and roots across the Quran |

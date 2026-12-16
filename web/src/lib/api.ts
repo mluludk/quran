@@ -39,18 +39,29 @@ export interface PageLine {
   items: PageLineItem[];
 }
 
+export interface AyahPageTranslation {
+  ayah_id: number;
+  surah_id: number;
+  ayah_number: number;
+  translation: string;
+  footnotes: string;
+}
+
 export interface MushafPageResponse {
   edition: string;
   page_number: number;
   juz_number: number | null;
   hizb_number: number | null;
   font_asset_key: string;
+  active_source_code?: string;
+  active_ayah_source_code?: string;
   surahs_on_page: {
     id: number;
     name_arabic: string;
     first_ayah: number;
     last_ayah: number;
   }[] | null;
+  ayah_translations?: AyahPageTranslation[] | null;
   lines: PageLine[];
 }
 
@@ -172,8 +183,15 @@ export async function fetchJuzList(): Promise<JuzSummary[]> {
   return res.data ?? [];
 }
 
-export async function fetchPage(page: number, source?: string): Promise<MushafPageResponse> {
-  const qs = source ? `?source=${encodeURIComponent(source)}` : "";
+export async function fetchPage(
+  page: number,
+  source?: string,
+  ayahSource?: string
+): Promise<MushafPageResponse> {
+  const params = new URLSearchParams();
+  if (source) params.set("source", source);
+  if (ayahSource) params.set("ayah_source", ayahSource);
+  const qs = params.toString() ? `?${params.toString()}` : "";
   return apiFetch<MushafPageResponse>(`/pages/${page}${qs}`);
 }
 
@@ -899,6 +917,9 @@ export interface AyahDetailResponse {
   ayah_number: number;
   juz_number: number | null;
   hizb_number: number | null;
+  ayah_translation?: string;
+  ayah_footnotes?: string;
+  active_ayah_source_code?: string;
   words: {
     word_id: number;
     word_number: number;
@@ -949,8 +970,89 @@ export async function updateWordTranslation(
 export async function fetchAyahDetail(
   surah: number,
   ayah: number,
-  source?: string
+  source?: string,
+  ayahSource?: string
 ): Promise<AyahDetailResponse> {
-  const qs = source ? `?source=${encodeURIComponent(source)}` : "";
+  const params = new URLSearchParams();
+  if (source) params.set("source", source);
+  if (ayahSource) params.set("ayah_source", ayahSource);
+  const qs = params.toString() ? `?${params.toString()}` : "";
   return apiFetch<AyahDetailResponse>(`/ayahs/${surah}/${ayah}${qs}`);
+}
+
+export interface AyahTranslationSource {
+  code: string;
+  display_name: string;
+  description: string;
+  version: string;
+  license_reference: string;
+  source_url: string;
+  is_editable: boolean;
+  is_default: boolean;
+  sort_order: number;
+  ayah_count: number;
+  is_active: boolean;
+}
+
+export interface AyahTranslationSourcesResponse {
+  active_ayah_source_code: string;
+  sources: AyahTranslationSource[];
+}
+
+export interface AyahTranslationVersion {
+  language_code: string;
+  translation: string;
+  footnotes: string;
+  source: {
+    code: string;
+    display_name: string;
+    is_editable: boolean;
+  };
+}
+
+export async function fetchAyahTranslationSources(): Promise<AyahTranslationSourcesResponse> {
+  return apiFetch<AyahTranslationSourcesResponse>("/ayah-translations/sources");
+}
+
+export async function setActiveAyahTranslationSource(sourceCode: string): Promise<{
+  active_ayah_source_code: string;
+  display_name: string;
+  is_editable: boolean;
+}> {
+  return apiFetch("/ayah-translations/active", {
+    method: "PUT",
+    body: JSON.stringify({ source_code: sourceCode }),
+  });
+}
+
+export async function fetchAyahTranslations(
+  surah: number,
+  ayah: number
+): Promise<{
+  ayah_id: number;
+  surah_id: number;
+  ayah_number: number;
+  translations: AyahTranslationVersion[];
+}> {
+  return apiFetch(`/ayahs/${surah}/${ayah}/translations`);
+}
+
+export async function updateAyahTranslation(
+  surah: number,
+  ayah: number,
+  translation: string,
+  footnotes = "",
+  sourceCode = "ayah_tadrij_editorial_id"
+): Promise<{
+  ayah_id: number;
+  surah_id: number;
+  ayah_number: number;
+  source_code: string;
+  translation: string;
+  footnotes: string;
+}> {
+  return apiFetch(`/ayahs/${surah}/${ayah}/translation`, {
+    method: "PUT",
+    body: JSON.stringify({ translation, footnotes, source_code: sourceCode }),
+  });
 }

@@ -230,13 +230,27 @@ func (h *QuranHandler) GetAyah(c *fiber.Ctx) error {
 			"translation_id": tr,
 		})
 	}
+	var ayahTr, ayahFn string
+	activeAyahSource := ResolveActiveAyahSourceCode(c, h.Pool)
+	_ = h.Pool.QueryRow(c.Context(), `
+		SELECT at2.translation, COALESCE(at2.footnotes, '')
+		FROM ayah_translations at2
+		JOIN annotation_sources s ON s.id = at2.source_id
+		WHERE at2.ayah_id = $1 AND at2.language_code = 'id'
+		ORDER BY CASE WHEN s.code = $2 THEN 0 WHEN s.is_default THEN 1 ELSE 2 END, at2.id ASC
+		LIMIT 1
+	`, ayahID, activeAyahSource).Scan(&ayahTr, &ayahFn)
+
 	return c.JSON(fiber.Map{
-		"id":          ayahID,
-		"surah_id":    surahID,
-		"ayah_number": ayahNum,
-		"juz_number":  juz,
-		"hizb_number": hizb,
-		"words":       words,
+		"id":                       ayahID,
+		"surah_id":                 surahID,
+		"ayah_number":              ayahNum,
+		"juz_number":               juz,
+		"hizb_number":              hizb,
+		"ayah_translation":         ayahTr,
+		"ayah_footnotes":           ayahFn,
+		"active_ayah_source_code":  activeAyahSource,
+		"words":                    words,
 	})
 }
 
@@ -659,14 +673,53 @@ func (h *QuranHandler) GetPage(c *fiber.Ctx) error {
 		})
 	}
 
+	activeAyahSource := ResolveActiveAyahSourceCode(c, h.Pool)
+	atRows, err := h.Pool.Query(c.Context(), `
+		SELECT DISTINCT ON (a.id) a.id, a.surah_id, a.ayah_number,
+		       COALESCE(at2.translation, ''), COALESCE(at2.footnotes, '')
+		FROM mushaf_lines l
+		JOIN mushaf_line_items li ON li.line_id = l.id
+		JOIN ayahs a ON a.id = li.ayah_id
+		LEFT JOIN LATERAL (
+			SELECT at3.translation, at3.footnotes
+			FROM ayah_translations at3
+			JOIN annotation_sources s ON s.id = at3.source_id
+			WHERE at3.ayah_id = a.id AND at3.language_code = 'id'
+			ORDER BY CASE WHEN s.code = $2 THEN 0 WHEN s.is_default THEN 1 ELSE 2 END, at3.id ASC
+			LIMIT 1
+		) at2 ON true
+		WHERE l.page_id = $1
+		ORDER BY a.id, a.surah_id, a.ayah_number
+	`, pageID, activeAyahSource)
+	var ayahTranslations []fiber.Map
+	if err == nil {
+		defer atRows.Close()
+		for atRows.Next() {
+			var aid int64
+			var sid, anum int16
+			var tr, fn string
+			if scanErr := atRows.Scan(&aid, &sid, &anum, &tr, &fn); scanErr == nil {
+				ayahTranslations = append(ayahTranslations, fiber.Map{
+					"ayah_id":     aid,
+					"surah_id":    sid,
+					"ayah_number": anum,
+					"translation": tr,
+					"footnotes":   fn,
+				})
+			}
+		}
+	}
+
 	return c.JSON(fiber.Map{
-		"edition":            edition,
-		"page_number":        pageNum,
-		"juz_number":         juz,
-		"hizb_number":        hizb,
-		"font_asset_key":     fontKey,
-		"active_source_code": activeSource,
-		"surahs_on_page":     surahsOnPage,
-		"lines":              lines,
+		"edition":                 edition,
+		"page_number":             pageNum,
+		"juz_number":              juz,
+		"hizb_number":             hizb,
+		"font_asset_key":          fontKey,
+		"active_source_code":      activeSource,
+		"active_ayah_source_code": activeAyahSource,
+		"surahs_on_page":          surahsOnPage,
+		"ayah_translations":       ayahTranslations,
+		"lines":                   lines,
 	})
 }
